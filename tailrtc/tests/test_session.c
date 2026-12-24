@@ -10,6 +10,8 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <unistd.h>
+#else
+#include <iphlpapi.h>
 #endif
 
 static void test_usleep(unsigned usec)
@@ -1236,10 +1238,37 @@ static void run_tailscale_interface_binding_scenario(void)
     CHECK(tailrtc_bind_to_tailscale_interface(rtc, garbage, 1) == -3);
     CHECK(tailrtc_bind_to_tailscale_interface(rtc, mixed, 2) == -3);
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(_WIN32)
     CHECK(tailrtc_bind_to_tailscale_interface(rtc, absent, 2) == -3);
 #else
     CHECK(tailrtc_bind_to_tailscale_interface(rtc, absent, 2) == -2);
+#endif
+#if defined(_WIN32)
+    {
+        ULONG buf_len = 32768u;
+        IP_ADAPTER_ADDRESSES *addrs = (IP_ADAPTER_ADDRESSES *)malloc(buf_len);
+        if (addrs && GetAdaptersAddresses(AF_INET, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER,
+                                          NULL, addrs, &buf_len) == NO_ERROR) {
+            char live_ip[64] = {0};
+            for (IP_ADAPTER_ADDRESSES *aa = addrs; aa && !live_ip[0]; aa = aa->Next) {
+                if (aa->OperStatus != IfOperStatusUp) continue;
+                for (IP_ADAPTER_UNICAST_ADDRESS *ua = aa->FirstUnicastAddress; ua; ua = ua->Next) {
+                    if (!ua->Address.lpSockaddr || ua->Address.lpSockaddr->sa_family != AF_INET) continue;
+                    const struct sockaddr_in *sin = (const struct sockaddr_in *)(const void *)ua->Address.lpSockaddr;
+                    uint32_t h = ntohl(sin->sin_addr.s_addr);
+                    if ((h & 0xFFC00000u) == 0x64400000u) {
+                        inet_ntop(AF_INET, &sin->sin_addr, live_ip, sizeof(live_ip));
+                        break;
+                    }
+                }
+            }
+            if (live_ip[0]) {
+                const char *live[] = { live_ip };
+                CHECK(tailrtc_bind_to_tailscale_interface(rtc, live, 1) == 0);
+            }
+        }
+        free(addrs);
+    }
 #endif
 
     tailrtc_destroy(rtc);

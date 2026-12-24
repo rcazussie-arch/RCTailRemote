@@ -469,14 +469,17 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     { passive: false },
   );
 
-  const hangulDegradedKeys = new Set(['', 'HangulMode', 'Process', 'Unidentified', 'Alt', 'AltGraph']);
-  const hangulDegradedKeyCodes = new Set([21, 18, 229]);
+  const hangulDegradedKeys = new Set(['', 'HangulMode', 'HanjaMode', 'Process', 'Unidentified', 'Alt', 'AltGraph']);
+  const hangulDegradedKeyCodes = new Set([21, 25, 18, 229]);
   function rawKeyCode(event) {
     return event.code && event.code !== 'Unidentified' ? event.code : '';
   }
   function resolveKeyCode(event) {
     const raw = rawKeyCode(event);
-    if (getHost?.()?.platform === 'windows' && event.key === 'HangulMode') return 'Lang1';
+    if (getHost?.()?.platform === 'windows') {
+      if (event.key === 'HangulMode') return 'Lang1';
+      if (event.key === 'HanjaMode') return 'Lang2';
+    }
     return raw;
   }
   function matchesResolvedEntry(raw, event, entry) {

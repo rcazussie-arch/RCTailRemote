@@ -6,6 +6,7 @@
 #include <time.h>
 #if defined(_WIN32)
 #include <mswsock.h>
+#include <iphlpapi.h>
 #ifndef SIO_UDP_CONNRESET
 #define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
 #endif
@@ -256,6 +257,8 @@ tailrtc_t *tailrtc_create(const tailrtc_config_t *config)
     atomic_init(&rtc->desired_min_bps, rtc->config.min_bitrate_bps);
     atomic_init(&rtc->desired_max_bps, rtc->config.max_bitrate_bps);
     atomic_init(&rtc->limits_dirty, 0);
+    atomic_init(&rtc->slab_kf_pending, 0);
+    atomic_init(&rtc->slab_oversized_stepdown, 0);
 
     tailrtc_bwe_init(&rtc->bwe, rtc->config.min_bitrate_bps, rtc->config.max_bitrate_bps);
 
@@ -526,6 +529,112 @@ int tailrtc_bind_to_tailscale_interface(tailrtc_t *rtc,
         return -5;
     }
     return 0;
+#elif defined(_WIN32)
+    ULONG buf_len = 32768u;
+    IP_ADAPTER_ADDRESSES *addrs = NULL;
+    ULONG flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
+    ULONG gaa_rc = ERROR_BUFFER_OVERFLOW;
+    for (int attempt = 0; attempt < 3 && gaa_rc == ERROR_BUFFER_OVERFLOW; attempt++) {
+        free(addrs);
+        addrs = (IP_ADAPTER_ADDRESSES *)malloc(buf_len);
+        if (!addrs) {
+            return -5;
+        }
+        gaa_rc = GetAdaptersAddresses(AF_UNSPEC, flags, NULL, addrs, &buf_len);
+    }
+    if (gaa_rc != NO_ERROR || !addrs) {
+        free(addrs);
+        return -5;
+    }
+
+    uint32_t v4_if = 0;
+    uint32_t v6_if = 0;
+    int matched_any = 0;
+    int rc = 0;
+    for (size_t i = 0; i < host_ip_count && rc == 0; i++) {
+        struct in_addr want4;
+        struct in6_addr want6;
+        int family = (inet_pton(AF_INET, host_ips[i], &want4) == 1) ? AF_INET : AF_INET6;
+        if (family == AF_INET6 && inet_pton(AF_INET6, host_ips[i], &want6) != 1) {
+            rc = -3;
+            break;
+        }
+        int found = 0;
+        uint32_t cand_v4 = 0;
+        uint32_t cand_v6 = 0;
+        for (IP_ADAPTER_ADDRESSES *aa = addrs; aa && !found; aa = aa->Next) {
+            if (aa->OperStatus != IfOperStatusUp) {
+                continue;
+            }
+            for (IP_ADAPTER_UNICAST_ADDRESS *ua = aa->FirstUnicastAddress; ua; ua = ua->Next) {
+                if (!ua->Address.lpSockaddr || ua->Address.lpSockaddr->sa_family != family) {
+                    continue;
+                }
+                int same = (family == AF_INET)
+                    ? memcmp(&((const struct sockaddr_in *)(const void *)ua->Address.lpSockaddr)->sin_addr,
+                             &want4, sizeof(want4)) == 0
+                    : memcmp(&((const struct sockaddr_in6 *)(const void *)ua->Address.lpSockaddr)->sin6_addr,
+                             &want6, sizeof(want6)) == 0;
+                if (same) {
+                    cand_v4 = (uint32_t)aa->IfIndex;
+                    cand_v6 = (uint32_t)aa->Ipv6IfIndex;
+                    found = 1;
+                    break;
+                }
+            }
+        }
+        if (!found || (cand_v4 == 0 && cand_v6 == 0)) {
+            rc = -3;
+        } else if (matched_any && (cand_v4 != v4_if || cand_v6 != v6_if)) {
+            rc = -4;
+        } else {
+            v4_if = cand_v4;
+            v6_if = cand_v6;
+            matched_any = 1;
+        }
+    }
+    free(addrs);
+    if (rc != 0) {
+        return rc;
+    }
+    if (!matched_any) {
+        return -3;
+    }
+
+    GUID guid = WSAID_WSARECVMSG;
+    LPFN_WSARECVMSG recvmsg_fn = NULL;
+    DWORD bytes = 0;
+    if (WSAIoctl(rtc->sock, SIO_GET_EXTENSION_FUNCTION_POINTER,
+                 &guid, sizeof(guid), &recvmsg_fn, sizeof(recvmsg_fn),
+                 &bytes, NULL, NULL) != 0 || !recvmsg_fn) {
+        return -5;
+    }
+
+    BOOL one = TRUE;
+    if (v4_if != 0) {
+        DWORD net_if = htonl(v4_if);
+        if (setsockopt(rtc->sock, IPPROTO_IP, IP_UNICAST_IF, (const char *)&net_if, sizeof(net_if)) != 0 ||
+            setsockopt(rtc->sock, IPPROTO_IP, IP_PKTINFO, (const char *)&one, sizeof(one)) != 0) {
+            return -5;
+        }
+    }
+    if (rtc->is_dual_stack) {
+        if (v6_if != 0) {
+            DWORD host_if = v6_if;
+            if (setsockopt(rtc->sock, IPPROTO_IPV6, IPV6_UNICAST_IF, (const char *)&host_if, sizeof(host_if)) != 0 ||
+                setsockopt(rtc->sock, IPPROTO_IPV6, IPV6_PKTINFO, (const char *)&one, sizeof(one)) != 0) {
+                return -5;
+            }
+        }
+    } else if (v4_if == 0) {
+        return -5;
+    }
+
+    rtc->bound_ipv4_ifindex = v4_if;
+    rtc->bound_ipv6_ifindex = v6_if;
+    rtc->wsarecvmsg_fn = (void *)recvmsg_fn;
+    rtc->is_if_bound = 1;
+    return 0;
 #else
     return -2;
 #endif
@@ -628,6 +737,11 @@ int tailrtc_handle_offer(tailrtc_t *rtc,
         atomic_store_explicit(&rtc->audio_enabled, 1, memory_order_release);
     }
 
+    if (rtc->sctp) {
+        tailrtc_sctp_destroy(rtc->sctp);
+        rtc->sctp = NULL;
+    }
+
     if (rtc->offer.has_application) {
         uint32_t max_dc = rtc->offer.max_message_size ? rtc->offer.max_message_size : 65536u;
         if (max_dc > TAILRTC_SCTP_MAX_MSG_SIZE) {
@@ -661,6 +775,10 @@ int tailrtc_handle_offer(tailrtc_t *rtc,
                            rtc->offer.remote_fingerprint,
                            tailrtc_dtls_udp_send_cb,
                            rtc) != 0) {
+        if (rtc->sctp) {
+            tailrtc_sctp_destroy(rtc->sctp);
+            rtc->sctp = NULL;
+        }
         return -4;
     }
 
@@ -682,6 +800,10 @@ int tailrtc_handle_offer(tailrtc_t *rtc,
     ap.host_ip_count = host_ip_count;
 
     if (tailrtc_sdp_generate_answer(&ap, answer_buf, answer_cap) != 0) {
+        if (rtc->sctp) {
+            tailrtc_sctp_destroy(rtc->sctp);
+            rtc->sctp = NULL;
+        }
         return -5;
     }
 
@@ -773,6 +895,10 @@ int tailrtc_renegotiate_offer(tailrtc_t *rtc,
     ap.host_ip_count = host_ip_count;
 
     if (tailrtc_sdp_generate_answer(&ap, answer_buf, answer_cap) != 0) {
+        if (rtc->sctp) {
+            tailrtc_sctp_destroy(rtc->sctp);
+            rtc->sctp = NULL;
+        }
         return -5;
     }
 

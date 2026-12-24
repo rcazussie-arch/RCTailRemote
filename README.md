@@ -1,17 +1,17 @@
 # CokacRemote
 
-A peer-to-peer remote desktop host for **macOS**. You open the host's address in a browser on another device of your Tailscale network, enter the host's password, and control the desktop.
+A peer-to-peer remote desktop host for **macOS** and **Windows (x64)**. You open the host's address in a browser on another device of your Tailscale network, enter the host's password, and control the desktop.
 
 CokacRemote is a modified version of **[TailRemote](https://github.com/LewisOrton/tailremote)** by Lewis Orton, modified starting 19 December 2026 and distributed under the same license (AGPL-3.0); see [NOTICE.md](NOTICE.md). It is not the official TailRemote and is not endorsed by its author. The media engine (TailRTC), HTTP server (TailHTTP) and the native macOS host are upstream work; see the [changelog](CHANGELOG.md) for the upstream history this fork is based on (v2.3.1).
 
 ## What this fork changes
 
 - **A remote password is required.** Every remote connection must enter a password set on the host before it can see the screen, send input, use the clipboard or transfer files. Until one is set, remote access is refused. Details and limits are in [SECURITY.md](SECURITY.md).
-- **An access log.** Sign-ins that worked or failed, and remote sessions starting and ending, are recorded on the host in `~/Library/Logs/CokacRemote/access.log`. It never contains passwords or anything shown or typed.
-- **Tailscale only.** Direct Network (LAN / other VPN) mode is disabled, because it would carry the password over plain HTTP.
+- **An access log.** Sign-ins that worked or failed, and remote sessions starting and ending, are recorded on the host in `~/Library/Logs/CokacRemote/access.log` (macOS) or `%LOCALAPPDATA%\CokacRemote\Logs\access.log` (Windows). It never contains passwords or anything shown or typed.
+- **Tailscale only.** Direct Network (LAN / other VPN) mode is disabled, because it would carry the password over plain HTTP. Media UDP sockets are bound directly to the Tailscale interface (`IP_BOUND_IF` on macOS, `IP_UNICAST_IF` + `WSARecvMsg` `IP_PKTINFO`/`IPV6_PKTINFO` on Windows).
 - **No auto-update.** The host never contacts an update server. New versions are published as [releases](https://github.com/kstost/cokactail/releases) of this repository.
 - **Locale packs are served by the host** instead of a CDN.
-- **macOS only.** Upstream's Windows and Linux hosts are not part of this fork.
+- **macOS & Windows x64 hosts.** Supports Apple Silicon macOS 13+ and Windows 10/11 x64 (pure Win32/Direct2D/DXGI/WMF/WASAPI, zero third-party DLLs).
 - **Renamed** (app, command `cokacremote`, bundle identifier `com.cokacdir.cokacremote`) so it does not collide with, or pass for, the original.
 
 Upstream's native iOS, Android and Steam apps are not expected to work with this fork, since they do not know the password step. Use a browser.
@@ -28,7 +28,12 @@ A signed and notarized macOS build (Apple Silicon, macOS 13 or later) is attache
 # macOS (Swift 5.10+ / Xcode Command Line Tools)
 ./macos/install.sh
 open ~/Applications/CokacRemote.app
+```
 
+```powershell
+# Windows x64 (Visual Studio C++ Build Tools + Windows 10/11 SDK + Ninja/CMake)
+.\windows\build.ps1 -Architecture x64 -Version 1.4.10
+.\windows\release.ps1 -Architecture x64 -Version 1.4.10
 ```
 
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for signing and tests.
@@ -40,20 +45,21 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for signing and tests.
 3. Open the address shown in the hub window (`https://<host>.<tailnet>.ts.net:7443`) in a browser on the other device and enter the password.
 
 ```sh
-cokacremote start      # Start the host and print its address
-cokacremote password   # Set or change the remote password
-cokacremote log        # Show recent sign-ins and remote sessions
-cokacremote status     # Address, displays, permissions, sessions and peers
-cokacremote stop       # Stop the host
+cokacremote start                  # Start the host and print its address
+cokacremote password               # Set or change the remote password
+cokacremote log [N]                # Show recent sign-ins and remote sessions
+cokacremote status                 # Address, displays, permissions, sessions and peers
+cokacremote open                   # (Windows) Open or focus the desktop panel
+cokacremote connect <peer> --clean # (Windows) Open peer in extension-free --app window
+cokacremote ime-capslock on|off    # (Windows) Toggle MacBook-style Caps Lock -> 한/영
+cokacremote stop                   # Stop the host
 ```
 
 The host starts when you log in, so a Mac that has just restarted can be reached only after someone has logged in at its keyboard. A Mac that is merely locked can be reached and unlocked remotely.
 
 ## Platform support
 
-CokacRemote supports **macOS only** (Apple Silicon, macOS 13.0 or later). That is the host: the Mac you connect to. The device you connect from can be anything with a browser and Tailscale, including Windows, Linux, iOS and Android.
-
-TailRemote, the project this is forked from, also has Windows and Linux hosts. Their sources were removed from this repository in 1.3.0; they are in upstream TailRemote, and in this repository's history up to the tag `cokacremote-v1.1.0`.
+CokacRemote supports **macOS** (Apple Silicon, macOS 13.0 or later) and **Windows** (x64, Windows 10/11). See [windows/README.md](windows/README.md) for Windows build, installer, and CLI details. The device you connect from can be anything with a browser and Tailscale, including Windows, macOS, Linux, iOS and Android.
 
 ## Disclaimer
 

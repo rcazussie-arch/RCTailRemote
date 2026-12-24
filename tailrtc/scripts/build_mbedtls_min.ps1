@@ -5,6 +5,7 @@ param(
     [string]$CacheDir = $(Join-Path (Split-Path $PSScriptRoot -Parent) '.deps\cache')
 )
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/toolchain.ps1"
 
 $tailrtcDir = Split-Path $PSScriptRoot -Parent
 $configFile = Join-Path $tailrtcDir 'third_party\mbedtls_tailrtc_config.h'
@@ -89,7 +90,7 @@ foreach ($alt in $altFiles) {
 
 $cFlags = '/O1 /Ob0 /Gy /Gw /GL /DNDEBUG'
 Write-Output "Configuring minimal Mbed TLS $mbedVersion ($Architecture)..."
-& cmake -S $srcDir -B $buildDir -A $Architecture `
+& cmake @script:CmakeGenerator -S $srcDir -B $buildDir `
     "-DCMAKE_POLICY_DEFAULT_CMP0091=NEW" `
     "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded" `
     "-DCMAKE_INSTALL_PREFIX=$InstallDir" `
@@ -115,7 +116,7 @@ if ($LASTEXITCODE -ne 0) { throw 'CMake install failed for Mbed TLS' }
 # Build DTLS-server-only mbedtls_srv.lib (omits MBEDTLS_SSL_CLI_C for Windows Host binary)
 $cFlagsSrv = "$cFlags /DTAILRTC_DTLS_SERVER_ONLY=1"
 Write-Output "Configuring DTLS-server-only Mbed TLS $mbedVersion ($Architecture)..."
-& cmake -S $srcDir -B $buildSrvDir -A $Architecture `
+& cmake @script:CmakeGenerator -S $srcDir -B $buildSrvDir `
     "-DCMAKE_POLICY_DEFAULT_CMP0091=NEW" `
     "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded" `
     "-DCMAKE_C_FLAGS_RELEASE=$cFlagsSrv" `
@@ -134,6 +135,10 @@ Write-Output "Building DTLS-server-only mbedtls_srv.lib..."
 if ($LASTEXITCODE -ne 0) { throw 'CMake build failed for server-only Mbed TLS' }
 
 $srvLib = Join-Path $buildSrvDir 'library\MinSizeRel\mbedtls.lib'
+if (!(Test-Path -LiteralPath $srvLib)) {
+    $foundSrv = Get-ChildItem -LiteralPath $buildSrvDir -Recurse -Filter 'mbedtls.lib' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($foundSrv) { $srvLib = $foundSrv.FullName }
+}
 if (!(Test-Path -LiteralPath $srvLib)) {
     throw "Missing built server-only library at $srvLib"
 }

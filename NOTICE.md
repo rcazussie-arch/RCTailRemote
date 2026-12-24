@@ -34,8 +34,7 @@ This work was modified from TailRemote starting on **19 December 2026**. In summ
 The exact changes are the commits after `fcf3144` in this repository, and are
 summarized in [CHANGELOG.md](CHANGELOG.md).
 
-The modified program is a macOS host only. The Windows and Linux hosts of the
-original program were removed from this repository in version 1.3.0.
+This fork includes both macOS and Windows x64 hosts, combining CokacRemote v1.4.10 security features (mandatory Argon2id remote password, Tailscale-only mode, Tailscale interface socket binding, append-only audit AccessLog, zero auto-update) with upstream TailRemote v2.4.0 Windows stability and performance improvements.
 
 ## License
 

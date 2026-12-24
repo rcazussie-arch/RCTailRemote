@@ -2,7 +2,9 @@
 
 #include <errno.h>
 #include <string.h>
-#if !defined(_WIN32)
+#if defined(_WIN32)
+#include <mswsock.h>
+#else
 #include <poll.h>
 #include <sys/select.h>
 #endif
@@ -249,11 +251,11 @@ void tailrtc_fire_target_bitrate(tailrtc_t *rtc, uint32_t bitrate_bps)
     rtc->config.on_target_bitrate(rtc->config.user_data, bitrate_bps);
 }
 
-void tailrtc_fire_request_keyframe(tailrtc_t *rtc)
+int tailrtc_fire_request_keyframe(tailrtc_t *rtc)
 {
     if (!rtc->config.on_request_keyframe ||
         atomic_load_explicit(&rtc->stop_flag, memory_order_acquire)) {
-        return;
+        return -1;
     }
     uint64_t now = tailrtc_now_ms();
     uint64_t prev = atomic_load_explicit(&rtc->last_kf_req_ms, memory_order_relaxed);
@@ -263,9 +265,10 @@ void tailrtc_fire_request_keyframe(tailrtc_t *rtc)
                 &rtc->last_kf_req_ms, &prev, next,
                 memory_order_acq_rel, memory_order_relaxed)) {
             fire_cb_void(rtc, rtc->config.on_request_keyframe);
-            return;
+            return 1;
         }
     }
+    return 0;
 }
 
 static void notify_disconnected_once(tailrtc_t *rtc)
@@ -401,6 +404,68 @@ static void send_outbound_stun_checks(tailrtc_t *rtc)
     }
 }
 
+#if defined(_WIN32)
+/* Returns >0 bytes accepted, -2 dropped (continue draining), or -1 would-block/error (stop draining). */
+static ssize_t win32_recv_if_checked(tailrtc_t *rtc,
+                                     uint8_t *buf,
+                                     size_t cap,
+                                     struct sockaddr_storage *from,
+                                     socklen_t *from_len)
+{
+    LPFN_WSARECVMSG recvmsg_fn = (LPFN_WSARECVMSG)rtc->wsarecvmsg_fn;
+    if (!recvmsg_fn) {
+        return -1;
+    }
+    WSABUF data_buf;
+    data_buf.len = (ULONG)cap;
+    data_buf.buf = (CHAR *)buf;
+    _Alignas(8) uint8_t ctrl_buf[256];
+    WSAMSG msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.name = (LPSOCKADDR)from;
+    msg.namelen = (INT)(*from_len);
+    msg.lpBuffers = &data_buf;
+    msg.dwBufferCount = 1;
+    msg.Control.buf = (CHAR *)ctrl_buf;
+    msg.Control.len = (ULONG)sizeof(ctrl_buf);
+
+    DWORD got = 0;
+    if (recvmsg_fn(rtc->sock, &msg, &got, NULL, NULL) == SOCKET_ERROR) {
+        if (WSAGetLastError() == WSAEMSGSIZE) {
+            return -2;
+        }
+        return -1;
+    }
+    if ((msg.dwFlags & MSG_TRUNC) != 0 || got == 0) {
+        return -2;
+    }
+    *from_len = (socklen_t)msg.namelen;
+
+    int matched = 0;
+    for (WSACMSGHDR *c = WSA_CMSG_FIRSTHDR(&msg); c != NULL; c = WSA_CMSG_NXTHDR(&msg, c)) {
+        if (c->cmsg_level == IPPROTO_IP && c->cmsg_type == IP_PKTINFO &&
+            c->cmsg_len >= WSA_CMSG_LEN(sizeof(IN_PKTINFO))) {
+            const IN_PKTINFO *pi = (const IN_PKTINFO *)WSA_CMSG_DATA(c);
+            if (rtc->bound_ipv4_ifindex != 0 && (uint32_t)pi->ipi_ifindex == rtc->bound_ipv4_ifindex) {
+                matched = 1;
+                break;
+            }
+        } else if (c->cmsg_level == IPPROTO_IPV6 && c->cmsg_type == IPV6_PKTINFO &&
+                   c->cmsg_len >= WSA_CMSG_LEN(sizeof(IN6_PKTINFO))) {
+            const IN6_PKTINFO *pi6 = (const IN6_PKTINFO *)WSA_CMSG_DATA(c);
+            if (rtc->bound_ipv6_ifindex != 0 && (uint32_t)pi6->ipi6_ifindex == rtc->bound_ipv6_ifindex) {
+                matched = 1;
+                break;
+            }
+        }
+    }
+    if (!matched) {
+        return -2;
+    }
+    return (ssize_t)got;
+}
+#endif
+
 static void *io_thread_main(void *arg)
 {
     tailrtc_t *rtc = (tailrtc_t *)arg;
@@ -505,16 +570,33 @@ static void *io_thread_main(void *arg)
                 }
                 struct sockaddr_storage raw_from;
                 socklen_t raw_from_len = sizeof(raw_from);
-                ssize_t n = tailrtc_recvfrom(rtc->sock, rx_buf, sizeof(rx_buf), 0,
-                                             (struct sockaddr *)&raw_from, &raw_from_len);
-                if (n <= 0) {
+                ssize_t n;
 #if defined(_WIN32)
-                    if (n < 0 && WSAGetLastError() == WSAEMSGSIZE) {
+                if (rtc->is_if_bound) {
+                    n = win32_recv_if_checked(rtc, rx_buf, sizeof(rx_buf), &raw_from, &raw_from_len);
+                    if (n == -2) {
                         continue;
                     }
-#endif
+                    if (n <= 0) {
+                        break;
+                    }
+                } else {
+                    n = tailrtc_recvfrom(rtc->sock, rx_buf, sizeof(rx_buf), 0,
+                                         (struct sockaddr *)&raw_from, &raw_from_len);
+                    if (n <= 0) {
+                        if (n < 0 && WSAGetLastError() == WSAEMSGSIZE) {
+                            continue;
+                        }
+                        break;
+                    }
+                }
+#else
+                n = tailrtc_recvfrom(rtc->sock, rx_buf, sizeof(rx_buf), 0,
+                                     (struct sockaddr *)&raw_from, &raw_from_len);
+                if (n <= 0) {
                     break;
                 }
+#endif
 
                 if (atomic_load_explicit(&rtc->tailscale_only, memory_order_acquire) &&
                     !tailrtc_is_tailscale_sockaddr(&raw_from)) {
@@ -748,6 +830,13 @@ static void *io_thread_main(void *arg)
 #if defined(_WIN32)
 static DWORD WINAPI io_thread_win32(LPVOID arg)
 {
+    THREAD_POWER_THROTTLING_STATE throttle;
+    memset(&throttle, 0, sizeof(throttle));
+    throttle.Version = THREAD_POWER_THROTTLING_CURRENT_VERSION;
+    throttle.ControlMask = THREAD_POWER_THROTTLING_EXECUTION_SPEED;
+    throttle.StateMask = 0;
+    (void)SetThreadInformation(GetCurrentThread(), ThreadPowerThrottling, &throttle, sizeof(throttle));
+    (void)SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
     (void)io_thread_main(arg);
     return 0;
 }

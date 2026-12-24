@@ -11,7 +11,7 @@
 #include "tailrtc_platform.h"
 
 /* ---- Slab ring buffer (zero malloc on hot RTP send path) ---- */
-#define TAILRTC_SLAB_SLOTS 1024u
+#define TAILRTC_SLAB_SLOTS 2048u
 #define TAILRTC_SLAB_MASK  (TAILRTC_SLAB_SLOTS - 1u)
 #define TAILRTC_SLAB_SLOT_SIZE 1500u
 
@@ -47,6 +47,7 @@ void tailrtc_slab_commit_write_ex(tailrtc_slab_t *slab,
 const uint8_t *tailrtc_slab_peek_read(tailrtc_slab_t *slab, uint32_t *out_idx, uint16_t *out_len, uint64_t *out_enqueue_ms);
 tailrtc_slab_slot_t *tailrtc_slab_peek_slot(tailrtc_slab_t *slab, uint32_t *out_idx);
 void tailrtc_slab_release_read(tailrtc_slab_t *slab, uint32_t idx);
+uint32_t tailrtc_slab_used(const tailrtc_slab_t *slab);
 
 /* ---- SDP Parser & Answer Generator ---- */
 #define TAILRTC_MAX_CANDIDATES 16
@@ -463,6 +464,10 @@ struct tailrtc_s {
     uint16_t local_port;
 #if defined(_WIN32)
     tailrtc_sock_t wake_sock;
+    uint32_t bound_ipv4_ifindex;
+    uint32_t bound_ipv6_ifindex;
+    int is_if_bound;
+    void *wsarecvmsg_fn;
 #else
     int wake_pipe[2];
 #endif
@@ -560,6 +565,8 @@ struct tailrtc_s {
     _Atomic int dtls_failed;
     _Atomic int disconnected_notified;
     _Atomic uint64_t last_kf_req_ms;
+    _Atomic int slab_kf_pending;
+    _Atomic int slab_oversized_stepdown;
 
     tailrtc_mutex_t stats_lock;
     uint64_t packets_sent;
@@ -612,7 +619,9 @@ void tailrtc_sctp_dc_open_cb(void *ctx, uint16_t stream_id, const char *label);
 void tailrtc_sctp_dc_msg_cb(void *ctx, uint16_t stream_id, uint32_t ppid,
                             const uint8_t *data, size_t len);
 void tailrtc_fire_target_bitrate(tailrtc_t *rtc, uint32_t bitrate_bps);
-void tailrtc_fire_request_keyframe(tailrtc_t *rtc);
+int tailrtc_fire_request_keyframe(tailrtc_t *rtc);
+uint32_t tailrtc_video_frame_packet_count(const tailrtc_rtp_sender_t *sender,
+                                          const tailrtc_video_frame_t *frame);
 int tailrtc_transport_start_io(tailrtc_t *rtc);
 
 /* Media TX/RX, pacer, NACK/RTX, RTCP (tailrtc_media.c) */

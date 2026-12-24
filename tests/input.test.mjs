@@ -797,3 +797,20 @@ test('swapCtrlCmd swaps Control and Meta on cross-OS desktop only, keeps Alt and
     assert.deepEqual(winToMac.sent.filter((e) => e.type === 'key').map((e) => [e.action, e.code, e.modifiers]), [['down', 'MetaLeft', 8], ['down', 'KeyV', 8]]);
   } finally { if (prevNav) Object.defineProperty(globalThis, 'navigator', prevNav); else delete globalThis.navigator; }
 });
+
+test('Windows host maps HangulMode to Lang1 and HanjaMode to Lang2 including degraded keyup', () => {
+  const { dispatchKey, sent } = createStageHarness({ getHost: () => ({ platform: 'windows' }) });
+  dispatchKey('keydown', { key: 'HangulMode', code: 'AltRight', keyCode: 21 });
+  dispatchKey('keyup', { key: 'HangulMode', code: 'AltRight', keyCode: 21 });
+  dispatchKey('keydown', { key: 'HanjaMode', code: '', keyCode: 25 });
+  dispatchKey('keyup', { key: 'Unidentified', code: '', keyCode: 25 });
+  assert.deepEqual(
+    sent.filter((e) => e.type === 'key').map((e) => [e.action, e.code]),
+    [
+      ['down', 'Lang1'],
+      ['up', 'Lang1'],
+      ['down', 'Lang2'],
+      ['up', 'Lang2'],
+    ],
+  );
+});

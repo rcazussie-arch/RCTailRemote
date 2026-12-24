@@ -5,7 +5,7 @@
 CokacRemote is designed around peer-to-peer, end-to-end encrypted remote access:
 
 - **Tailscale mode (default)**: All signaling and media run directly over your private Tailscale WireGuard tailnet via Tailscale Serve HTTPS (`7443`) and WebRTC DTLS/SRTP, with no third-party relay servers and no CokacRemote account.
-- **Nothing listens on any other network**: the web and control service listens on the loopback address only and is reached through Tailscale Serve, whose requests are checked to come from the Tailscale process. The media socket of each session is tied to the Tailscale network interface (`IP_BOUND_IF`), so macOS does not deliver to it anything that arrives on Wi-Fi, Ethernet or another VPN, and packets whose source is not a Tailscale address are dropped as well. If the socket cannot be tied to that interface, the session is refused rather than opened on all interfaces. Requests arriving through Tailscale Funnel are refused.
+- **Nothing listens on any other network**: the web and control service listens on the loopback address only and is reached through Tailscale Serve, whose requests are checked to come from the Tailscale process. The media socket of each session is tied to the Tailscale network interface (`IP_BOUND_IF` on macOS; `IP_UNICAST_IF`/`IPV6_UNICAST_IF` plus `WSARecvMsg` `IP_PKTINFO`/`IPV6_PKTINFO` ingress verification on Windows), so packets arriving on Wi-Fi, Ethernet or another VPN are dropped even if their source IP is forged. If the socket cannot be tied to that interface, the session is refused rather than opened on all interfaces. Requests arriving through Tailscale Funnel are refused.
 - **Remote password**: Every remote connection must enter a host password before it can view the screen, send input, use the clipboard, or transfer files. Set it on the host from the footer of the CokacRemote hub window, from the menu bar, or with `cokacremote password`; until one is set, remote access is refused.
   - The host stores only an Argon2id verifier (64 MiB, 3 passes), never the password, in `settings.json`. Passwords are 8 to 1024 bytes.
   - A successful login issues a random 256-bit session token that lives only in the page's memory, is bound to the caller's tailnet address, expires after 2 minutes without contact or 12 hours in total, and is revoked on logout. Reloading the page or opening another tab asks for the password again.
@@ -15,9 +15,9 @@ CokacRemote is designed around peer-to-peer, end-to-end encrypted remote access:
 - **Direct Mode (LAN / VPN)**: Serves the web UI, authentication, and signaling over plain HTTP (no built-in TLS) using a host-generated access token, per-IP rate limiting, and `HttpOnly`/`SameSite` session cookies, with WebRTC DTLS/SRTP for media and data. Because HTTP authentication and WebRTC signaling are unencrypted, an active or passive attacker on an untrusted LAN can intercept the access token or session cookie, or perform a man-in-the-middle attack on signaling SDP (including DTLS fingerprints). Use Direct Mode only on a trusted private LAN or inside an encrypted VPN/mesh tunnel, and never expose the Direct Mode port to the public internet or untrusted networks.
 - **Nothing runs as root**: the host is an ordinary app of the logged-in user. Versions up to 1.4.8 could install a root daemon (Remote Unlock) and a root copy of the host for the login window; this version removes both when it starts, and says so if it could not. Their old log, if any, stays in `/Library/Logs/CokacRemote` (delete it with `sudo rm -r /Library/Logs/CokacRemote`).
 
-## Access Log (macOS)
+## Access Log (macOS & Windows)
 
-The macOS host keeps a record of who reached it and when, so that sign-in attempts you did not make are visible. Read it with `cokacremote log [N]`, in Console.app under Log Reports, or directly at `~/Library/Logs/CokacRemote/access.log`.
+Both macOS and Windows hosts keep a record of who reached them and when, so that sign-in attempts you did not make are visible. Read it with `cokacremote log [N]`, directly at `~/Library/Logs/CokacRemote/access.log` (macOS), or `%LOCALAPPDATA%\CokacRemote\Logs\access.log` (Windows, also via the System Tray **Open Access Log** menu item).
 
 - **Recorded**: the host starting; each sign-in that worked (`login-ok`) or failed (`login-failed`); attempts refused while too many wrong passwords are being counted (`login-blocked`) or because no password is set (`login-refused`); sign-outs; password changes; connections that passed the password check but could not be started (`session-failed`, with the reason); and each remote session starting and ending, with its length and, when it was closed because the sign-in ended, the reason. Each line has the local time and the other device's tailnet address, and for sessions its Tailscale name.
 - **Never recorded**: passwords (right or wrong), session tokens, anything shown on the screen or typed, clipboard contents, and file names.
@@ -27,7 +27,7 @@ The macOS host keeps a record of who reached it and when, so that sign-in attemp
 
 ## Platform Coverage
 
-CokacRemote is a macOS host only, and everything above describes that host. The Windows and Linux hosts of upstream TailRemote are not part of this project; their sources were removed in 1.3.0.
+CokacRemote supports both **macOS** (Apple Silicon) and **Windows** (x64). On Windows, the host runs as an ordinary logged-in user process by default; an opt-in **Remote unlock** Windows Service is available only when explicitly enabled to allow remote interaction with UAC prompts and the Windows Lock Screen.
 
 ## Releases, Updates & Privacy
 

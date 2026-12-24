@@ -18,6 +18,7 @@ on:
       - 'tests/macos/test_release_contract.py'
       - 'tailrtc/**'
       - 'macos/**'
+      - 'windows/**'
       - 'shared/**'
       - '.github/workflows/ci-checks.yml'
   workflow_dispatch:
@@ -37,6 +38,7 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       tailrtc: ${{ steps.filter.outputs.tailrtc }}
       macos: ${{ steps.filter.outputs.macos }}
+      windows: ${{ steps.filter.outputs.windows }}
     steps:
       - name: Checkout repository
         if: github.event_name != 'workflow_dispatch'
@@ -59,6 +61,7 @@ jobs:
               echo "web=true"
               echo "tailrtc=true"
               echo "macos=true"
+              echo "windows=true"
             } >> "$GITHUB_OUTPUT"
             exit 0
           }
@@ -82,6 +85,7 @@ jobs:
           web=false
           tailrtc=false
           macos=false
+          windows=false
 
           while IFS= read -r f; do
             [[ -z "$f" ]] && continue
@@ -89,9 +93,10 @@ jobs:
               .github/workflows/ci-checks.yml)
                 set_all_true
                 ;;
-              web/*|scripts/minify-web*|scripts/minify_web_assets.py)
+              web/*|scripts/minify-web*|scripts/minify_web_assets.py|scripts/package-windows.mjs)
                 web=true
                 macos=true
+                windows=true
                 ;;
               tests/*.test.mjs|tests/clipboard-harness.mjs|tests/input-harness.mjs|tests/web_smoke.py|tests/e2e/smoke/*)
                 web=true
@@ -99,12 +104,17 @@ jobs:
               tailrtc/*)
                 tailrtc=true
                 macos=true
+                windows=true
                 ;;
               shared/*)
                 macos=true
+                windows=true
                 ;;
               macos/*|tests/macos/*)
                 macos=true
+                ;;
+              windows/*|tests/windows/*)
+                windows=true
                 ;;
             esac
           done <<< "$diff_output"
@@ -113,6 +123,7 @@ jobs:
             echo "web=$web"
             echo "tailrtc=$tailrtc"
             echo "macos=$macos"
+            echo "windows=$windows"
           } >> "$GITHUB_OUTPUT"
 
   web-checks:
@@ -190,3 +201,20 @@ jobs:
 
       - name: Run macOS release contract tests
         run: python3 -m unittest -v tests/macos/test_release_contract.py
+
+  windows-tests:
+    name: Windows Host & Unit Tests (x64)
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Build Windows host and unit tests
+        shell: pwsh
+        run: .\windows\build.ps1 -Architecture x64 -Version 1.4.10 -Cache .\.build -UnitTests
+
+      - name: Run Windows CTest suite
+        shell: pwsh
+        run: ctest --test-dir .\.build\build-x64 -C Release --output-on-failure
