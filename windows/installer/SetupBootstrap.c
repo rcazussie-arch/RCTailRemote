@@ -130,7 +130,7 @@ static const wchar_t *skip_argv0(const wchar_t *cmd) {
 }
 
 static void fail_msg(const wchar_t *msg, int silent) {
-    if (!silent) MessageBoxW(NULL, msg, L"CokacRemote Setup", MB_OK | MB_ICONERROR);
+    if (!silent) MessageBoxW(NULL, msg, L"RCTailRemote Setup", MB_OK | MB_ICONERROR);
 }
 
 static void remove_tree(const wchar_t *dir) {
@@ -274,7 +274,7 @@ void WINAPI wWinMainCRTStartup(void) {
     static wchar_t payloadDir[640];
     payloadDir[0] = 0;
     wcat_checked(payloadDir, 640, stageDir);
-    wcat_checked(payloadDir, 640, L"\\CokacRemote");
+    wcat_checked(payloadDir, 640, L"\\RCTailRemote");
 
     static wchar_t exePath[700];
     exePath[0] = 0;
@@ -324,7 +324,7 @@ void WINAPI wWinMainCRTStartup(void) {
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);
         } else {
-            fail_msg(L"Could not launch CokacRemote installer.", silent);
+            fail_msg(L"Could not launch RCTailRemote installer.", silent);
         }
     }
 

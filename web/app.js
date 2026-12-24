@@ -408,8 +408,8 @@ function startViewer() {
     else if (location.pathname !== path) history.replaceState(null, '', path);
     document.title =
       host.displays.length > 1
-        ? host.name + ' · ' + display.name + ' · CokacRemote'
-        : host.name + ' · CokacRemote';
+        ? host.name + ' · ' + display.name + ' · RCTailRemote'
+        : host.name + ' · RCTailRemote';
     if (!touchViewer) zoom.setViewMode(prefs.view);
     setLabel('displayButton', display.name);
     $('displayButton').title = t('toolbar.displayTitle');

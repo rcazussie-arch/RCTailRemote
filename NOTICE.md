@@ -1,5 +1,9 @@
 # Notice
 
+## RCTailRemote
+
+RCTailRemote is based on TailRemote by Lewis Orton and the TailRemote contributors, via the CokacRemote fork (<https://github.com/kstost/cokactail>). RC modifications began in December 2026 and include Windows host reliability fixes, packaging changes, and the RCTailRemote name. The original and intermediate notices follow. This independent project is distributed under AGPL-3.0.
+
 ## Origin
 
 CokacRemote is a modified version of **TailRemote**

@@ -179,12 +179,12 @@ add_executable(CokacRemote WIN32
   installer/LzmaBcj.c
   installer/TarUnpack.c
 )
-tv_add_version_rc(CokacRemote "CokacRemote" "CokacRemote" "CokacRemote.exe")
+tv_add_version_rc(CokacRemote "RCTailRemote" "CokacRemote" "CokacRemote.exe")
 target_include_directories(CokacRemote PRIVATE host panel installer ../shared)
 target_link_libraries(CokacRemote PRIVATE host comctl32 d2d1 dwrite uiautomationcore userenv)
 
 add_executable(cokacremote-cli host/cli/CliMain.c)
-tv_add_version_rc(cokacremote-cli "CokacRemote CLI" "cokacremote" "cokacremote.com")
+tv_add_version_rc(cokacremote-cli "RCTailRemote CLI" "cokacremote" "cokacremote.com")
 target_compile_definitions(cokacremote-cli PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
 target_compile_options(cokacremote-cli PRIVATE /GS- /utf-8)
 target_link_options(cokacremote-cli PRIVATE /NODEFAULTLIB /ENTRY:mainCRTStartup /SUBSYSTEM:CONSOLE)
@@ -197,7 +197,7 @@ add_custom_target(sync_web ALL
     "${CMAKE_CURRENT_SOURCE_DIR}/../web" "$<TARGET_FILE_DIR:CokacRemote>/Web")
 
 add_executable(CokacRemote.Setup WIN32 Packaging/Icon.rc installer/SetupBootstrap.c installer/LzmaBcj.c installer/TarUnpack.c installer/app.manifest)
-tv_add_version_rc(CokacRemote.Setup "CokacRemote Setup" "CokacRemote.Setup" "CokacRemote-Setup.exe")
+tv_add_version_rc(CokacRemote.Setup "RCTailRemote Setup" "CokacRemote.Setup" "CokacRemote-Setup.exe")
 target_compile_options(CokacRemote.Setup PRIVATE /O1 /GS- /utf-8)
 target_compile_definitions(CokacRemote.Setup PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
 target_link_options(CokacRemote.Setup PRIVATE /NODEFAULTLIB /ENTRY:wWinMainCRTStartup /SUBSYSTEM:WINDOWS /OPT:REF /OPT:ICF=10 /INCREMENTAL:NO)

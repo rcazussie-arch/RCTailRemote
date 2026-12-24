@@ -328,7 +328,7 @@ int runStatus() {
                 std::fprintf(stderr, "  - %s\n", line.c_str());
             }
         }
-        std::fputs("\nAction required:\n  - CokacRemote is not running. Run `cokacremote start`.\n", stderr);
+        std::fputs("\nAction required:\n  - RCTailRemote is not running. Run `cokacremote start`.\n", stderr);
         std::fflush(stderr);
         return 1;
     }

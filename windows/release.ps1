@@ -129,7 +129,7 @@ if ($expectedVer -match '^(\d+\.\d+\.\d+)') {
 
 New-Item -ItemType Directory -Force $OutputDir | Out-Null
 $stage=Join-Path ([System.IO.Path]::GetTempPath()) ("CokacRemote-stage-" + [System.Guid]::NewGuid().ToString('N'))
-$bundle=Join-Path $stage 'CokacRemote'
+$bundle=Join-Path $stage 'RCTailRemote'
 New-Item -ItemType Directory -Force $bundle | Out-Null
 $testCert = $null
 $testKey = $null
@@ -138,7 +138,7 @@ try {
     if ($LocalTestSign) {
         $testKey = [Security.Cryptography.RSA]::Create(3072)
         $request = [Security.Cryptography.X509Certificates.CertificateRequest]::new(
-            'CN=CokacRemote Local Test Only', $testKey, [Security.Cryptography.HashAlgorithmName]::SHA256,
+            'CN=RCTailRemote Local Test Only', $testKey, [Security.Cryptography.HashAlgorithmName]::SHA256,
             [Security.Cryptography.RSASignaturePadding]::Pkcs1)
         $usages = [Security.Cryptography.OidCollection]::new()
         $null = $usages.Add([Security.Cryptography.Oid]::new('1.3.6.1.5.5.7.3.3'))
@@ -202,7 +202,7 @@ try {
         $src=Join-Path $root $doc
         if(Test-Path -LiteralPath $src){ Copy-Item -LiteralPath $src -Destination $bundle -Force }
     }
-    $zipPath=Join-Path (Resolve-Path $OutputDir).Path "CokacRemote-$Version-windows-$Architecture$suffix.zip"
+    $zipPath=Join-Path (Resolve-Path $OutputDir).Path "RCTailRemote-$Version-windows-$Architecture$suffix.zip"
     if(Test-Path -LiteralPath $zipPath){ Remove-Item -LiteralPath $zipPath -Force }
     if ($pythonExe) {
         $zipScript = @'
@@ -281,7 +281,7 @@ else:
 
     $setupSrc=Join-Path $out 'CokacRemote.Setup.exe'
     if(Test-Path -LiteralPath $setupSrc){
-        $setupPath=Join-Path (Resolve-Path $OutputDir).Path "CokacRemote-$Version-windows-$Architecture$suffix-setup.exe"
+        $setupPath=Join-Path (Resolve-Path $OutputDir).Path "RCTailRemote-$Version-windows-$Architecture$suffix-setup.exe"
         $setupStage=Join-Path $stage 'setup.exe'
         Copy-Item -LiteralPath $setupSrc -Destination $setupStage -Force
         if (-not ('CokacRemoteResEmbed' -as [type])) {

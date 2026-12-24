@@ -1,18 +1,20 @@
-# CokacRemote
+# RCTailRemote
 
 A peer-to-peer remote desktop host for **macOS** and **Windows (x64)**. You open the host's address in a browser on another device of your Tailscale network, enter the host's password, and control the desktop.
 
-CokacRemote is a modified version of **[TailRemote](https://github.com/LewisOrton/tailremote)** by Lewis Orton, modified starting 19 December 2026 and distributed under the same license (AGPL-3.0); see [NOTICE.md](NOTICE.md). It is not the official TailRemote and is not endorsed by its author. The media engine (TailRTC), HTTP server (TailHTTP) and the native macOS host are upstream work; see the [changelog](CHANGELOG.md) for the upstream history this fork is based on (v2.3.1).
+**Original project: [TailRemote](https://github.com/LewisOrton/tailremote)** by Lewis Orton and the TailRemote contributors. RCTailRemote builds on the [CokacRemote fork](https://github.com/kstost/cokactail) of TailRemote v2.3.1. This independent fork retains the original AGPL-3.0 license, copyright notices and commit history. See [NOTICE.md](NOTICE.md) for attribution and [CHANGELOG.md](CHANGELOG.md) for earlier releases.
+
+The Windows app and web viewer use the RCTailRemote name. For upgrades, the Windows executable, service, command, and settings keep their CokacRemote identifiers. The native macOS build retains its previous name.
 
 ## What this fork changes
 
 - **A remote password is required.** Every remote connection must enter a password set on the host before it can see the screen, send input, use the clipboard or transfer files. Until one is set, remote access is refused. Details and limits are in [SECURITY.md](SECURITY.md).
 - **An access log.** Run `cokacremote log` to see sign-ins and session start and end times. The host writes to `~/Library/Logs/CokacRemote/access.log` on macOS, `%LOCALAPPDATA%\CokacRemote\Logs\access.log` on Windows, or `%ProgramData%\CokacRemote\Logs\access.log` in Windows service mode.
 - **Tailscale only.** Direct Network (LAN / other VPN) mode is disabled, because it would carry the password over plain HTTP. Media UDP sockets are bound directly to the Tailscale interface (`IP_BOUND_IF` on macOS, `IP_UNICAST_IF` + `WSARecvMsg` `IP_PKTINFO`/`IPV6_PKTINFO` on Windows).
-- **No auto-update.** The host never contacts an update server. New versions are published as [releases](https://github.com/kstost/cokactail/releases) of this repository.
+- **No auto-update.** The host never contacts an update server. Check [RCTailRemote releases](https://github.com/rcazussie-arch/RCTailRemote/releases) for published builds.
 - **Locale packs are served by the host** instead of a CDN.
 - **macOS & Windows x64 hosts.** Supports Apple Silicon macOS 13+ and Windows 10/11 x64 (pure Win32/Direct2D/DXGI/WMF/WASAPI, zero third-party DLLs).
-- **Renamed** (app, command `cokacremote`, bundle identifier `com.cokacdir.cokacremote`) so it does not collide with, or pass for, the original.
+- **Inherited identifiers** (command `cokacremote`, bundle identifier `com.cokacdir.cokacremote`) so it does not collide with, or pass for, the original.
 
 Upstream's native iOS, Android and Steam apps are not expected to work with this fork, since they do not know the password step. Use a browser.
 
@@ -20,7 +22,7 @@ For macOS there is also **[CokacRemote Viewer](https://github.com/kstost/cokacta
 
 ## Download
 
-A signed and notarized macOS build (Apple Silicon, macOS 13 or later) is attached to each [release](https://github.com/kstost/cokactail/releases). Open the DMG, drag CokacRemote to Applications, and continue with [Use](#use). Each release names the git tag it was built from; that tag is its source code.
+Build locally using the instructions below or check [RCTailRemote releases](https://github.com/rcazussie-arch/RCTailRemote/releases). Packages marked local-test are self-signed for testing.
 
 ## Build
 
@@ -41,7 +43,7 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for signing and tests.
 ## Use
 
 1. Install [Tailscale](https://tailscale.com) on the host and on the device you will connect from, signed in to the same tailnet.
-2. Start CokacRemote on the host and set the remote password: use the control in the footer of the hub window, or run `cokacremote password`.
+2. Start RCTailRemote on Windows or CokacRemote on macOS and set the remote password: use the control in the footer of the hub window, or run `cokacremote password`.
 3. Open the address shown in the hub window (`https://<host>.<tailnet>.ts.net:7443`) in a browser on the other device and enter the password.
 
 ```sh
@@ -59,11 +61,11 @@ The host starts when you log in, so a Mac that has just restarted can be reached
 
 ## Platform support
 
-CokacRemote supports **macOS** (Apple Silicon, macOS 13.0 or later) and **Windows** (x64, Windows 10/11). See [windows/README.md](windows/README.md) for Windows build, installer, and CLI details. The device you connect from can be anything with a browser and Tailscale, including Windows, macOS, Linux, iOS and Android.
+RCTailRemote supports **macOS** (Apple Silicon, macOS 13.0 or later) and **Windows** (x64, Windows 10/11). See [windows/README.md](windows/README.md) for Windows build, installer, and CLI details. The device you connect from can be anything with a browser and Tailscale, including Windows, macOS, Linux, iOS and Android.
 
 ## Disclaimer
 
-CokacRemote is provided free of charge, "AS IS", without warranty of any kind, either express or implied. The software may contain bugs, errors, security vulnerabilities, or other defects and is not guaranteed to operate correctly, reliably, or securely under all circumstances.
+RCTailRemote is provided free of charge, "AS IS", without warranty of any kind, either express or implied. The software may contain bugs, errors, security vulnerabilities, or other defects and is not guaranteed to operate correctly, reliably, or securely under all circumstances.
 
 **Use this software entirely at your own risk.**
 

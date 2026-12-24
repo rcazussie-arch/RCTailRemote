@@ -201,6 +201,7 @@ body.view-mode {
   color: rgba(244, 244, 245, 0.86);
   margin-bottom: 2px;
 }
+.connectionBrand small { font-weight: 400; color: #b4b4bc; }
 .connectionBrand img {
   width: 24px;
   height: 24px;

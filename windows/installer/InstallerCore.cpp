@@ -63,11 +63,11 @@ std::wstring defaultInstallDir() {
     }
     PWSTR pf = nullptr;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_ProgramFiles, 0, nullptr, &pf)) && pf) {
-        auto p = fs::join(pf, L"CokacRemote");
+        auto p = fs::join(pf, L"RCTailRemote");
         CoTaskMemFree(pf);
         return p;
     }
-    return L"C:\\Program Files\\CokacRemote";
+    return L"C:\\Program Files\\RCTailRemote";
 }
 
 static std::wstring normalizeDirPath(const std::wstring &p) {
@@ -109,7 +109,7 @@ bool isSafeInstallDir(const std::wstring &dir, std::wstring &errOut) {
     }
     if (fs::isEmptyDir(norm)) return true;
     if (isRegisteredInstallDir(norm)) return true;
-    errOut = L"Selected folder is not empty. Choose an empty folder or the existing CokacRemote folder.";
+    errOut = L"Selected folder is not empty. Choose an empty folder or the existing installation folder.";
     return false;
 }
 
@@ -191,7 +191,7 @@ static void createShortcutAt(const KNOWNFOLDERID &folderId, const std::wstring &
     PWSTR folder = nullptr;
     if (FAILED(SHGetKnownFolderPath(folderId, 0, nullptr, &folder)) || !folder)
         return;
-    auto linkPath = fs::join(folder, L"CokacRemote.lnk");
+    auto linkPath = fs::join(folder, L"RCTailRemote.lnk");
     CoTaskMemFree(folder);
 
     ComPtr<IShellLinkW> link;
@@ -199,7 +199,7 @@ static void createShortcutAt(const KNOWNFOLDERID &folderId, const std::wstring &
         return;
     link->SetPath(targetExe.c_str());
     link->SetWorkingDirectory(fs::parentPath(targetExe).c_str());
-    link->SetDescription(L"CokacRemote Remote Desktop");
+    link->SetDescription(L"RCTailRemote - based on TailRemote");
     link->SetIconLocation(targetExe.c_str(), 0);
     ComPtr<IPersistFile> pf;
     if (SUCCEEDED(link.As(&pf))) {
@@ -210,7 +210,7 @@ static void createShortcutAt(const KNOWNFOLDERID &folderId, const std::wstring &
 static void removeShortcutAt(const KNOWNFOLDERID &folderId) {
     PWSTR folder = nullptr;
     if (SUCCEEDED(SHGetKnownFolderPath(folderId, 0, nullptr, &folder)) && folder) {
-        fs::removePath(fs::join(folder, L"CokacRemote.lnk"));
+        fs::removePath(fs::join(folder, L"RCTailRemote.lnk"));
         CoTaskMemFree(folder);
     }
 }
@@ -405,8 +405,8 @@ bool performInstall(const std::wstring &targetDirStr, bool installService, bool 
         errOut = L"Could not unpack the installer files.";
         return failStage(tv::SetupStage::ExtractPayload);
     }
-    if (fs::exists(fs::join(fs::join(sourceRoot, L"CokacRemote"), L"CokacRemote.exe")))
-        sourceRoot = fs::join(sourceRoot, L"CokacRemote");
+    if (fs::exists(fs::join(fs::join(sourceRoot, L"RCTailRemote"), L"CokacRemote.exe")))
+        sourceRoot = fs::join(sourceRoot, L"RCTailRemote");
     if (hasReparsePoint(sourceRoot) || !fs::exists(fs::join(sourceRoot, L"CokacRemote.exe"))) {
         cleanupOwned();
         errOut = L"The installer files are incomplete.";
@@ -461,7 +461,7 @@ bool performInstall(const std::wstring &targetDirStr, bool installService, bool 
         }
         if (!copied) {
             copyFailErr = lastCopyErr;
-            errOut = L"Could not copy all files. Close CokacRemote and try again.";
+            errOut = L"Could not copy all files. Close RCTailRemote and try again.";
             copyOk = false;
             return false;
         }
@@ -547,9 +547,9 @@ bool performInstall(const std::wstring &targetDirStr, bool installService, bool 
     constexpr auto kUninstKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CokacRemote";
     setRegSz(HKEY_LOCAL_MACHINE, kAppKey, L"InstallLocation", targetDir);
     setRegSz(HKEY_LOCAL_MACHINE, kAppKey, L"Version", gVersion);
-    setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"DisplayName", L"CokacRemote");
+    setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"DisplayName", L"RCTailRemote");
     setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"DisplayVersion", gVersion);
-    setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"Publisher", L"CokacRemote");
+    setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"Publisher", L"RCTailRemote Contributors");
     setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"DisplayIcon", hostExe);
     setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"InstallLocation", targetDir);
     setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"UninstallString",

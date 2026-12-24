@@ -87,13 +87,13 @@ HttpResult localApi(const wchar_t* method, const wchar_t* path, const std::strin
 
 void printHelp() {
     std::fputs(
-        "CokacRemote - Remote desktop over Tailscale\n"
+        "RCTailRemote - Remote desktop over Tailscale\n"
         "\n"
         "Usage:\n"
-        "  cokacremote                         Open the CokacRemote desktop window\n"
-        "  cokacremote open                    Open or focus the CokacRemote desktop panel\n"
+        "  cokacremote                         Open the RCTailRemote desktop window\n"
+        "  cokacremote open                    Open or focus the RCTailRemote desktop panel\n"
         "  cokacremote start [--headless]      Launch host in background and wait until ready\n"
-        "  cokacremote stop                    Stop the running CokacRemote host\n"
+        "  cokacremote stop                    Stop the running RCTailRemote host\n"
         "  cokacremote status                  Show host status, URL, displays, and online peers\n"
         "  cokacremote url                     Print this device's HTTPS remote desktop URL\n"
         "  cokacremote password                Set or change the remote password\n"
@@ -116,7 +116,7 @@ void printHelp() {
 int runUrl() {
     auto status = fetchStatus();
     if (!status) {
-        return fail("CokacRemote is not running. Run `cokacremote start` first.");
+        return fail("RCTailRemote is not running. Run `cokacremote start` first.");
     }
     auto url = status->root().str("url");
     if (url.empty()) {
@@ -132,11 +132,11 @@ int runUpdate() {
     auto checkRes = localApi(L"POST", L"/api/update/check", R"({"manual":true})", 15000);
     if (checkRes.status == 0) {
         if (isHostNotRunningError(checkRes.winHttpError)) {
-            return fail("CokacRemote is not running. Run `cokacremote start` first.");
+            return fail("RCTailRemote is not running. Run `cokacremote start` first.");
         }
         return fail(checkRes.winHttpError == ERROR_WINHTTP_TIMEOUT
-                        ? "Timed out waiting for CokacRemote host to check for updates."
-                        : ("Could not communicate with CokacRemote host (WinHTTP error " +
+                        ? "Timed out waiting for RCTailRemote host to check for updates."
+                        : ("Could not communicate with RCTailRemote host (WinHTTP error " +
                            std::to_string(checkRes.winHttpError) + ")."));
     }
     auto checkDoc = JsonDoc::parse(checkRes.body);
@@ -167,11 +167,11 @@ int runUpdate() {
     auto installRes = localApi(L"POST", L"/api/update/install", {}, 15000);
     if (installRes.status == 0) {
         if (isHostNotRunningError(installRes.winHttpError)) {
-            return fail("CokacRemote is not running. Run `cokacremote start` first.");
+            return fail("RCTailRemote is not running. Run `cokacremote start` first.");
         }
         return fail(installRes.winHttpError == ERROR_WINHTTP_TIMEOUT
-                        ? "Timed out waiting for CokacRemote host to start update."
-                        : ("Could not communicate with CokacRemote host (WinHTTP error " +
+                        ? "Timed out waiting for RCTailRemote host to start update."
+                        : ("Could not communicate with RCTailRemote host (WinHTTP error " +
                            std::to_string(installRes.winHttpError) + ")."));
     }
     auto installDoc = JsonDoc::parse(installRes.body);
@@ -231,8 +231,8 @@ int runDirect(const std::vector<std::string>& args) {
     if (res.status == 0) {
         if (!isHostNotRunningError(res.winHttpError)) {
             return fail(res.winHttpError == ERROR_WINHTTP_TIMEOUT
-                            ? "Timed out waiting for CokacRemote host to update Direct Network settings."
-                            : ("Could not communicate with CokacRemote host (WinHTTP error " +
+                            ? "Timed out waiting for RCTailRemote host to update Direct Network settings."
+                            : ("Could not communicate with RCTailRemote host (WinHTTP error " +
                                std::to_string(res.winHttpError) + ")."));
         }
         DirectConfig cfg = loadDirectConfig();
@@ -293,7 +293,7 @@ int runDisplay(const std::vector<std::string>& args) {
     if (action == "remove") {
         auto res = localApi(L"DELETE", L"/api/displays/virtual", {}, 15000);
         if (res.status == 0) {
-            return fail("CokacRemote is not running. Run `cokacremote start` first.");
+            return fail("RCTailRemote is not running. Run `cokacremote start` first.");
         }
         auto parsed = JsonDoc::parse(res.body);
         if (res.status != 200) {
@@ -328,7 +328,7 @@ int runDisplay(const std::vector<std::string>& args) {
     payloadDoc.root().set("width", width).set("height", height).set("hiDPI", hiDPI);
     auto res = localApi(L"POST", L"/api/displays", payloadDoc.dump(), 15000);
     if (res.status == 0) {
-        return fail("CokacRemote is not running. Run `cokacremote start` first.");
+        return fail("RCTailRemote is not running. Run `cokacremote start` first.");
     }
     auto parsed = JsonDoc::parse(res.body);
     if (res.status != 200 || !parsed.isObject()) {
@@ -476,7 +476,7 @@ int runOpenPanel() {
     auto app = fs::join(executableDirectory(), L"CokacRemote.exe");
     if (!fs::exists(app)) return fail("Could not locate CokacRemote.exe.");
     HINSTANCE res = ShellExecuteW(nullptr, L"open", app.c_str(), L"--panel", nullptr, SW_SHOWNORMAL);
-    if (reinterpret_cast<INT_PTR>(res) <= 32) return fail("Could not launch CokacRemote panel.");
+    if (reinterpret_cast<INT_PTR>(res) <= 32) return fail("Could not launch RCTailRemote panel.");
     return 0;
 }
 

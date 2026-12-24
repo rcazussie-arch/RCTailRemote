@@ -777,7 +777,7 @@ void startUpdateInstall() {
                     if (sawInstalling) {
                         result->ok = true;
                     } else {
-                        result->error = "Lost connection to CokacRemote host during update.";
+                        result->error = "Lost connection to RCTailRemote host during update.";
                     }
                     break;
                 }

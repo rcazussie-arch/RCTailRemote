@@ -654,8 +654,8 @@ export function initOverlay({
     $('authToken').value = '';
     $('authToken').autocomplete = passwordMode ? 'off' : 'current-password';
     if (code === 'password-unset') {
-      message = ko ? '호스트에 원격 접속 비밀번호가 없습니다. 호스트의 CokacRemote 창에서 먼저 설정하세요.'
-                   : 'This host has no remote password yet. Set one in the CokacRemote window on the host first.';
+      message = ko ? '호스트에 원격 접속 비밀번호가 없습니다. 호스트의 RCTailRemote 창에서 먼저 설정하세요.'
+                   : 'This host has no remote password yet. Set one in the RCTailRemote window on the host first.';
     }
     $('authError').textContent = message;
     $('authError').hidden = !message;
