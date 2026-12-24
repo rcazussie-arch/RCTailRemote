@@ -417,6 +417,19 @@ class HTTPContract(unittest.TestCase):
             else:
                 b=payload(128*1024+i); self.upload(f'concurrent-{i}.bin',b); self.assertEqual((self.files/f'concurrent-{i}.bin').read_bytes(),b)
         with concurrent.futures.ThreadPoolExecutor(max_workers=20) as pool: list(pool.map(run,range(20)))
+    def test_access_log_local_only(self):
+        (self.files / 'access.log').write_bytes(b'prior\nlatest\n')
+        path = '/api/access-log?count=1'
+        status, headers, body = self.request(path)
+        self.assertEqual((status, body), (200, b'latest\n'))
+        self.assertEqual(headers['cache-control'], 'no-store')
+        self.assertEqual(self.request(path, include_local_key=False)[0], 403)
+        self.assertEqual(self.request(path, headers={'X-Forwarded-For':'100.64.0.1'})[0], 403)
+        for count in ('0', '-1', '100001', '1x', ''):
+            self.assertEqual(self.request('/api/access-log?count='+count)[0], 400)
+        port, token = self.enable()
+        self.assertEqual(self.request(path, headers={'Cookie':'tr_direct='+token}, port=port)[0], 404)
+
     def test_loopback_management_requires_local_key(self):
         wrong = '0' * 64
         for path, method, extra in [

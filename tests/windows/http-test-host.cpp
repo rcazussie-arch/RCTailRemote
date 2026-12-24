@@ -5,6 +5,8 @@
 #include <thread>
 int wmain(int argc, wchar_t** argv) {
     if (argc != 3 && argc != 4) return 2;
+    std::wstring fixtureLog = std::wstring(argv[2]) + L"\\access.log";
+    if (!SetEnvironmentVariableW(L"COKACREMOTE_ACCESS_LOG_PATH", fixtureLog.c_str())) return 2;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     RoInitialize(RO_INIT_MULTITHREADED);
     std::atomic_bool quitting = false;

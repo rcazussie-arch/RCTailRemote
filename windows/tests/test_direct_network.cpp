@@ -6,6 +6,8 @@
 #include <aclapi.h>
 #include <sddl.h>
 #include <cstdio>
+#include <cstring>
+#include "ProtectedFs.h"
 
 using namespace tv;
 
@@ -17,7 +19,8 @@ using namespace tv;
         }                                                                    \
     } while (0)
 
-int main() {
+int main(int argc, char** argv) {
+    const bool mutationTest = argc == 2 && std::strcmp(argv[1], "--acl-refresh") == 0;
     // 1. Excluded IPv4 ranges (loopback, link-local, RFC 2544 benchmark/proxy TUN 198.18.0.0/15)
     CHECK(isExcludedDirectIPv4("127.0.0.1"));
     CHECK(isExcludedDirectIPv4("169.254.1.2"));
@@ -112,8 +115,10 @@ int main() {
         CHECK(keyA != keyB);
         CHECK(!settings::isValidLocalKey("short"));
         CHECK(settings::writeLocalKey(keyA, keyPath));
+        CHECK(settings::verifyLocalKeyAcl(keyPath, true));
         CHECK(settings::readLocalKey(keyPath) == keyA);
         CHECK(settings::writeLocalKey(keyB, keyPath));
+        CHECK(settings::verifyLocalKeyAcl(keyPath, true));
         CHECK(settings::readLocalKey(keyPath) == keyB);
 
         auto applyTestSddl = [](const std::wstring& target, const wchar_t* sddl) -> bool {
@@ -131,20 +136,60 @@ int main() {
             return ok;
         };
 
-        // Pre-login SYSTEM/Admins-only ACL followed by post-login refresh grants active user access.
-        CHECK(applyTestSddl(dir, L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"));
-        CHECK(applyTestSddl(keyPath, L"D:P(A;;FA;;;SY)(A;;FA;;;BA)"));
-        CHECK(settings::refreshLocalKeyAcl(keyPath));
-        CHECK(settings::verifyLocalKeyAcl(dir, true));
-        CHECK(settings::verifyLocalKeyAcl(keyPath, true));
-        CHECK(settings::readLocalKey(keyPath) == keyB);
+        if (mutationTest) {
+            // Check fixture support independently of the code under test. Some virtual
+            // filesystems report success without persisting a changed security descriptor.
+            const auto probe = fs::join(dir, L"acl-probe");
+            CHECK(CreateDirectoryW(probe.c_str(), nullptr));
+            CHECK(applyTestSddl(probe, L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)"));
+            PSECURITY_DESCRIPTOR sd = nullptr;
+            PACL acl = nullptr;
+            CHECK(GetNamedSecurityInfoW(const_cast<LPWSTR>(probe.c_str()), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION,
+                                        nullptr, nullptr, &acl, nullptr, &sd) == ERROR_SUCCESS);
+            SECURITY_DESCRIPTOR_CONTROL control{};
+            DWORD revision{};
+            CHECK(GetSecurityDescriptorControl(sd, &control, &revision));
+            LocalFree(sd);
+            CHECK(RemoveDirectoryW(probe.c_str()));
+            if (!(control & SE_DACL_PROTECTED)) {
+                settings::removeLocalKey(keyB, keyPath);
+                RemoveDirectoryW(dir.c_str());
+                std::fprintf(stderr, "Windows did not persist the fixture's protected DACL\n");
+                return 77;
+            }
+            // Pre-login SYSTEM/Admins-only ACL followed by post-login refresh grants active user access.
+            CHECK(applyTestSddl(dir, L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"));
+            CHECK(applyTestSddl(keyPath, L"D:P(A;;FA;;;SY)(A;;FA;;;BA)"));
+            CHECK(settings::refreshLocalKeyAcl(keyPath));
+            CHECK(settings::verifyLocalKeyAcl(dir, true));
+            CHECK(settings::verifyLocalKeyAcl(keyPath, true));
+            CHECK(settings::readLocalKey(keyPath) == keyB);
 
-        // Unauthorized Users read ACE is rejected by read+write ACL verification and repaired on refresh.
-        CHECK(applyTestSddl(keyPath, L"D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FR;;;BU)"));
-        CHECK(settings::verifyLocalKeyAcl(keyPath, false));
-        CHECK(!settings::verifyLocalKeyAcl(keyPath, true));
-        CHECK(settings::refreshLocalKeyAcl(keyPath));
-        CHECK(settings::verifyLocalKeyAcl(keyPath, true));
+            // Unauthorized Users read ACE is rejected by read+write ACL verification and repaired on refresh.
+            CHECK(applyTestSddl(keyPath, L"D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FR;;;BU)"));
+            CHECK(settings::verifyLocalKeyAcl(keyPath, false));
+            CHECK(!settings::verifyLocalKeyAcl(keyPath, true));
+            CHECK(settings::refreshLocalKeyAcl(keyPath));
+            CHECK(settings::verifyLocalKeyAcl(keyPath, true));
+        } else {
+            CHECK(settings::verifyLocalKeyAcl(dir, true));
+            CHECK(settings::refreshLocalKeyAcl(keyPath));
+            CHECK(settings::readLocalKey(keyPath) == keyB);
+            // A real, pre-existing read grant must be detected even on systems
+            // that do not allow changing ACLs after creation.
+            PSECURITY_DESCRIPTOR sd = nullptr;
+            const auto permission = L"D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;" + fs::currentUserSidString() + L")(A;;FR;;;BU)";
+            CHECK(ConvertStringSecurityDescriptorToSecurityDescriptorW(permission.c_str(), SDDL_REVISION_1, &sd, nullptr));
+            SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
+            auto exposed = fs::join(dir, L"readable-test-file");
+            HANDLE h = CreateFileW(exposed.c_str(), GENERIC_WRITE, 0, &sa, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+            LocalFree(sd);
+            CHECK(h != INVALID_HANDLE_VALUE);
+            CloseHandle(h);
+            CHECK(settings::verifyLocalKeyAcl(exposed, false));
+            CHECK(!settings::verifyLocalKeyAcl(exposed, true));
+            CHECK(DeleteFileW(exposed.c_str()));
+        }
 
         settings::removeLocalKey(keyA, keyPath);
         CHECK(settings::readLocalKey(keyPath) == keyB);

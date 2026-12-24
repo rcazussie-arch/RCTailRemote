@@ -170,14 +170,12 @@ bool verifyHandleSecurity(HANDLE handle, const std::vector<BYTE>& authorizedUser
         LPVOID acePtr = nullptr;
         if (!GetAce(dacl, i, &acePtr) || !acePtr) return false;
         const auto* hdr = static_cast<const ACE_HEADER*>(acePtr);
-        if (hdr->AceType == ACCESS_ALLOWED_ACE_TYPE) {
-            const auto* allow = static_cast<const ACCESS_ALLOWED_ACE*>(acePtr);
-            if ((allow->Mask & checkedMask) != 0) {
-                PSID aceSid = reinterpret_cast<PSID>(const_cast<DWORD*>(&allow->SidStart));
-                if (!isTrustedSid(aceSid, authorizedUserSid)) {
-                    return false;
-                }
-            }
+        if (hdr->AceType == ACCESS_DENIED_ACE_TYPE) continue;
+        if (hdr->AceType != ACCESS_ALLOWED_ACE_TYPE) return false;
+        const auto* allow = static_cast<const ACCESS_ALLOWED_ACE*>(acePtr);
+        if ((allow->Mask & checkedMask) != 0) {
+            PSID aceSid = reinterpret_cast<PSID>(const_cast<DWORD*>(&allow->SidStart));
+            if (!isTrustedSid(aceSid, authorizedUserSid)) return false;
         }
     }
     return true;
@@ -220,15 +218,8 @@ bool securePathHandle(const std::wstring& path, bool isDirectory, bool checkRead
     }
     struct SdGuard { PSECURITY_DESCRIPTOR p; ~SdGuard() { if (p) LocalFree(p); } } sdGuard{sd};
 
-    PACL dacl = nullptr;
-    BOOL present = FALSE, defaulted = FALSE;
-    if (!GetSecurityDescriptorDacl(sd, &present, &dacl, &defaulted) || !present || !dacl) {
-        return false;
-    }
-
     PSID adminsSid = nullptr;
     struct SidGuard { PSID s; ~SidGuard() { if (s) FreeSid(s); } } adminsGuard{nullptr};
-    SECURITY_INFORMATION secInfo = DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION;
     if (elevated) {
         SID_IDENTIFIER_AUTHORITY ntAuth = SECURITY_NT_AUTHORITY;
         if (!AllocateAndInitializeSid(&ntAuth, 2, SECURITY_BUILTIN_DOMAIN_RID, DOMAIN_ALIAS_RID_ADMINS,
@@ -236,13 +227,39 @@ bool securePathHandle(const std::wstring& path, bool isDirectory, bool checkRead
             return false;
         }
         adminsGuard.s = adminsSid;
-        secInfo |= OWNER_SECURITY_INFORMATION;
     }
 
-    if (SetSecurityInfo(h, SE_FILE_OBJECT, secInfo, elevated ? adminsSid : nullptr, nullptr, dacl, nullptr) != ERROR_SUCCESS) {
-        return false;
+    // Apply the protected descriptor to this object only. Propagating a directory
+    // ACL to children would also change files outside the settings/key pair.
+    if (elevated && SetSecurityInfo(h, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION,
+                                    adminsSid, nullptr, nullptr, nullptr) != ERROR_SUCCESS) return false;
+    if (!SetKernelObjectSecurity(h, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, sd)) {
+        // A read-only caller may only use an already protected file.
+        if (GetLastError() != ERROR_ACCESS_DENIED || elevated) return false;
     }
     return verifyHandleSecurity(h, userSidBytes, checkRead);
+}
+
+// Protect the temporary file before writing a single byte. A rename within
+// the directory preserves its DACL. Never publish a file that failed verification.
+HANDLE createPrivateFile(const std::wstring& path) {
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            buildPrivateSddl(false).c_str(), SDDL_REVISION_1, &sd, nullptr)) return INVALID_HANDLE_VALUE;
+    SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
+    HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE | READ_CONTROL | DELETE, 0, &sa, CREATE_NEW,
+                           FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    DWORD error = GetLastError();
+    LocalFree(sd);
+    if (h != INVALID_HANDLE_VALUE && !verifyHandleSecurity(h, authorizedUserSidBytes(), true)) {
+        FILE_DISPOSITION_INFO disposition{TRUE};
+        SetFileInformationByHandle(h, FileDispositionInfo, &disposition, sizeof(disposition));
+        CloseHandle(h);
+        h = INVALID_HANDLE_VALUE;
+        error = ERROR_ACCESS_DENIED;
+    }
+    if (h == INVALID_HANDLE_VALUE) SetLastError(error);
+    return h;
 }
 
 bool createPrivateDirectory(const std::wstring& dir) {
@@ -368,14 +385,7 @@ bool update(const std::function<void(MutJsonVal)>& mutate, std::string* err) {
         const uint64_t seq = tmpSeq.fetch_add(1, std::memory_order_relaxed);
         tmp = path + L"." + std::to_wstring(GetCurrentProcessId()) + L"." +
               std::to_wstring(GetCurrentThreadId()) + L"." + std::to_wstring(seq) + L".tmp";
-        f = CreateFileW(
-            tmp.c_str(),
-            GENERIC_WRITE,
-            0,
-            nullptr,
-            CREATE_NEW,
-            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT,
-            nullptr);
+        f = createPrivateFile(tmp);
         if (f != INVALID_HANDLE_VALUE) break;
         if (GetLastError() != ERROR_FILE_EXISTS) break;
     }
@@ -423,10 +433,6 @@ bool update(const std::function<void(MutJsonVal)>& mutate, std::string* err) {
     if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         fs::removePath(tmp);
         if (err) *err = "Could not replace settings file";
-        return false;
-    }
-    if (!securePathHandle(path, false)) {
-        if (err) *err = "Could not secure settings file";
         return false;
     }
     return true;
@@ -479,16 +485,11 @@ bool writeLocalKey(std::string_view key, const std::wstring& pathOverride, std::
         if (err) *err = "Invalid local key path";
         return false;
     }
-    if (useDefaultDir) {
+    // A caller-supplied, existing fixture directory belongs to the caller.
+    // Create missing fixture directories with the same protection as production.
+    if (useDefaultDir || GetFileAttributesW(parent.c_str()) == INVALID_FILE_ATTRIBUTES) {
         if (!createPrivateDirectory(parent) || !ensurePrivateMachineDirAcl(parent, path, true)) {
             if (err) *err = "Could not secure local key directory";
-            return false;
-        }
-    } else {
-        bool created = false;
-        fs::createDirectories(parent, &created);
-        if (isPathReparsePoint(parent)) {
-            if (err) *err = "Invalid local key directory";
             return false;
         }
     }
@@ -500,14 +501,7 @@ bool writeLocalKey(std::string_view key, const std::wstring& pathOverride, std::
         const uint64_t seq = keyTmpSeq.fetch_add(1, std::memory_order_relaxed);
         tmp = path + L"." + std::to_wstring(GetCurrentProcessId()) + L"." +
               std::to_wstring(GetCurrentThreadId()) + L"." + std::to_wstring(seq) + L".tmp";
-        f = CreateFileW(
-            tmp.c_str(),
-            GENERIC_WRITE,
-            0,
-            nullptr,
-            CREATE_NEW,
-            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT,
-            nullptr);
+        f = createPrivateFile(tmp);
         if (f != INVALID_HANDLE_VALUE) break;
         if (GetLastError() != ERROR_FILE_EXISTS) break;
     }
@@ -553,10 +547,6 @@ bool writeLocalKey(std::string_view key, const std::wstring& pathOverride, std::
     if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         fs::removePath(tmp);
         if (err) *err = "Could not replace local key file";
-        return false;
-    }
-    if (useDefaultDir && !securePathHandle(path, false, true)) {
-        if (err) *err = "Could not secure local key file";
         return false;
     }
     return true;
@@ -617,13 +607,8 @@ bool refreshLocalKeyAcl(const std::wstring& pathOverride, bool onlyIfUserChanged
     if (GetFileAttributesW(parent.c_str()) == INVALID_FILE_ATTRIBUTES) {
         return false;
     }
-    if (!ensurePrivateMachineDirAcl(parent, L"", true)) {
-        return false;
-    }
-    if (isPathReparsePoint(path)) {
-        return false;
-    }
-    const bool ok = ensurePrivateMachineDirAcl(parent, path, true);
+    if (!securePathHandle(parent, true, true)) return false;
+    const bool ok = securePathHandle(path, false, true);
     if (ok && pathOverride.empty()) {
         lastRefreshedSid = curSid;
         hasRefreshedSid = true;

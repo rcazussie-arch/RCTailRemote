@@ -1,4 +1,4 @@
-#include "AccessLog.h"
+#include "HostInternal.h"
 #include "WinFs.h"
 #include <windows.h>
 #include <cstdio>
@@ -105,7 +105,34 @@ static void testRepeatCountingAndFlush() {
     removeTree(dir);
 }
 
+static void testSessionTermination() {
+    using namespace tv::host_detail;
+    auto dir = makeTempDir();
+    {
+        tv::AccessLog log(tv::fs::join(dir, L"access.log"));
+        SessionMap sessions;
+        sessions.emplace("pending", Active{});
+        Active active{};
+        active.owner = "100.64.0.1";
+        active.startedAtMs = GetTickCount64() - 2400;
+        sessions.emplace("one", active);
+        sessions.emplace("two", active);
+        auto next = endSession(sessions, sessions.begin(), &log, "expired");
+        next = endSession(sessions, next, &log, "logout");
+        endSession(sessions, next, &log, "password-changed");
+        CHECK(sessions.empty());
+        auto lines = log.tail(10);
+        CHECK(lines.size() == 2);
+        CHECK(lines[0].find("session-end peer=100.64.0.1 id=one duration=") != std::string::npos);
+        CHECK(lines[0].find("reason=logout") != std::string::npos);
+        CHECK(lines[1].find("id=two") != std::string::npos);
+        CHECK(lines[1].find("reason=password-changed") != std::string::npos);
+    }
+    removeTree(dir);
+}
+
 int main() {
+    testSessionTermination();
     testFormattingAndSanitization();
     testRotationAndTail();
     testRepeatCountingAndFlush();

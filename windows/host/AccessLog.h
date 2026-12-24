@@ -28,6 +28,8 @@ public:
 
     static std::wstring defaultPath();
     static AccessLog& shared();
+    static constexpr size_t kMaxReadBytes = 32u * 1024 * 1024;
+    static bool readServiceLog(size_t count, std::string& text);
 
     const std::wstring& path() const;
 

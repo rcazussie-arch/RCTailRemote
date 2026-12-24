@@ -22,10 +22,14 @@ using namespace tv;
 namespace {
 
 bool createDirectoryJunction(const std::wstring& junctionDir, const std::wstring& targetDir) {
-    if (!CreateDirectoryW(junctionDir.c_str(), nullptr)) return false;
+    if (!CreateDirectoryW(junctionDir.c_str(), nullptr)) {
+        std::fprintf(stderr, "junction directory creation failed (%lu)\n", GetLastError());
+        return false;
+    }
     HANDLE h = CreateFileW(junctionDir.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
                            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
+        std::fprintf(stderr, "junction directory open failed (%lu)\n", GetLastError());
         RemoveDirectoryW(junctionDir.c_str());
         return false;
     }
@@ -61,9 +65,11 @@ bool createDirectoryJunction(const std::wstring& junctionDir, const std::wstring
     DWORD returned = 0;
     const BOOL ok = DeviceIoControl(h, FSCTL_SET_REPARSE_POINT, buf.data(), static_cast<DWORD>(buf.size()),
                                     nullptr, 0, &returned, nullptr);
+    DWORD error = ok ? ERROR_SUCCESS : GetLastError();
     CloseHandle(h);
     if (!ok) {
         RemoveDirectoryW(junctionDir.c_str());
+        SetLastError(error);
         return false;
     }
     return true;
@@ -82,6 +88,14 @@ int testServiceDirectoryTrust() {
 
     const std::wstring cmdExe = fs::join(sysDir, L"cmd.exe");
     CHECK(fs::isTrustedServiceExecutable(cmdExe));
+
+    // Exercise reparse-point rejection even when the OS denies creating
+    // new junctions. Inspect only attributes of the legacy compatibility link.
+    const auto legacyLink = fs::join(fs::rootPath(sysDir), L"Documents and Settings");
+    if (fs::isReparsePoint(legacyLink)) {
+        CHECK(!fs::isTrustedServiceDirectory(legacyLink));
+        CHECK(!fs::isTrustedServiceExecutable(fs::join(legacyLink, L"cmd.exe")));
+    }
 
     wchar_t pfBuf[MAX_PATH]{};
     const DWORD pfLen = GetEnvironmentVariableW(L"ProgramFiles", pfBuf, ARRAYSIZE(pfBuf));
@@ -110,13 +124,6 @@ int testServiceDirectoryTrust() {
     CHECK(f != INVALID_HANDLE_VALUE);
     CloseHandle(f);
     CHECK(!fs::isTrustedServiceExecutable(writableExe));
-
-    const std::wstring junctionDir = fs::join(scratch, L"trusted-junction");
-    CHECK(createDirectoryJunction(junctionDir, sysDir));
-    CHECK(fs::isReparsePoint(junctionDir));
-    CHECK(!fs::isTrustedServiceDirectory(junctionDir));
-    CHECK(!fs::isTrustedServiceExecutable(fs::join(junctionDir, L"cmd.exe")));
-    RemoveDirectoryW(junctionDir.c_str());
 
     const std::wstring symlinkExe = fs::join(scratch, L"cmd-link.exe");
     bool symlinkCreated = CreateSymbolicLinkW(symlinkExe.c_str(), cmdExe.c_str(),
@@ -181,7 +188,25 @@ int testServiceDirectoryTrust() {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2 && std::strcmp(argv[1], "--junction") == 0) {
+        wchar_t sysDir[MAX_PATH]{};
+        const auto n = GetSystemDirectoryW(sysDir, ARRAYSIZE(sysDir));
+        CHECK(n && n < ARRAYSIZE(sysDir));
+        const auto junctionDir = fs::join(fs::tempDirectory(), L"tr-junction-" + fs::randomHexNonce(8));
+        if (!createDirectoryJunction(junctionDir, sysDir)) {
+            const DWORD code = GetLastError();
+            std::fprintf(stderr, "Cannot create junction fixture (Win32 %lu)\n", code);
+            if (code == ERROR_ACCESS_DENIED || code == ERROR_PRIVILEGE_NOT_HELD ||
+                code == ERROR_NOT_SUPPORTED || code == ERROR_INVALID_FUNCTION) return 77;
+            return 1;
+        }
+        const bool rejected = fs::isReparsePoint(junctionDir) && !fs::isTrustedServiceDirectory(junctionDir) &&
+                              !fs::isTrustedServiceExecutable(fs::join(junctionDir, L"cmd.exe"));
+        CHECK(RemoveDirectoryW(junctionDir.c_str()));
+        CHECK(rejected);
+        return 0;
+    }
     // 1. Updater publisher allowlist pinning
     {
         const updater::SignerIdentity evSelf{L"Red Dawn Digital LLC", L"Red Dawn Digital LLC", L"Red Dawn Digital LLC"};

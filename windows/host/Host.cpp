@@ -42,6 +42,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     }
     HostState state(options ? options->transferDirectory : std::wstring{});
     state.test = test;
+    if (!test) state.accessLog = &AccessLog::shared();
     state.physicalModes = !test || testOutput;
     state.port = options ? options->port : (test ? 17582 : 17581);
     state.localHost = "127.0.0.1:" + std::to_string(state.port);
@@ -308,6 +309,26 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     };
 
     registerCommonRoutes(server, false, state);
+    // Never expose the service's protected log on the direct or tailnet routes.
+    server.Get("/api/access-log", [&](const Req& r, Res& res) {
+        if (!state.local(r)) return replyError(res, "Local access required.", 403);
+        if (test && !options) return replyError(res, "Log unavailable.", 404);
+        const auto raw = r.get_param_value("count");
+        size_t count = 0;
+        auto parsed = std::from_chars(raw.data(), raw.data() + raw.size(), count);
+        if (parsed.ec != std::errc{} || parsed.ptr != raw.data() + raw.size() || !count || count > 100000)
+            return replyError(res, "Invalid log count.", 400);
+        std::string text;
+        for (const auto& line : AccessLog::shared().tail(count)) {
+            if (text.size() + line.size() + 1 > AccessLog::kMaxReadBytes)
+                return replyError(res, "Request fewer entries.", 413);
+            text.append(line).push_back('\n');
+        }
+        res.set_header("Cache-Control", "no-store");
+        res.set_header("X-Content-Type-Options", "nosniff");
+        res.status = 200;
+        res.set_content(std::move(text), "text/plain; charset=utf-8");
+    });
     server.Get("/api/peers", [&](const Req& r, Res& res){
         if (!state.local(r)) return replyError(res, "Local settings required", 403);
         if (!test) updaterMgr.checkIfStale(resolvedLanguage(), skippedUpdateVersion());
@@ -413,8 +434,10 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             if (!settings::update([&](MutJsonVal root){ root.set("remotePassword", r.body); }))
                 return replyError(res, "Could not save password", 500);
             tr_auth_replace(state.auth.get(), r.body.c_str());
-            for (auto& [id, active] : sessions) closed.push_back(std::move(active.session));
-            sessions.clear();
+            for (auto it = sessions.begin(); it != sessions.end();) {
+                closed.push_back(std::move(it->second.session));
+                it = endSession(sessions, it, state.accessLog, "password-changed");
+            }
         }
         if (!test) AccessLog::shared().record("password-changed");
         replyEmpty(res);
@@ -460,7 +483,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
                 for (auto it = sessions.begin(); it != sessions.end(); ) {
                     if (it->second.direct) {
                         revoked.push_back(std::move(it->second.session));
-                        it = sessions.erase(it);
+                        it = endSession(sessions, it, state.accessLog, "direct-revoked");
                     } else {
                         ++it;
                     }
@@ -502,23 +525,17 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             bool hasSessions = false;
             if (++ticks % 5 == 0) {
                 std::vector<std::shared_ptr<Session>> expired;
-                struct EndedLog { std::string id, peer, reason; uint64_t durSec; };
-                std::vector<EndedLog> endedLogs;
                 bool shouldRestore = false;
                 {
                     std::lock_guard lock(mutex);
                     for (const auto& [k, active] : sessions) {
                         recordSessionDiagLocked(state, active.session->diagnostics());
                     }
-                    const uint64_t nowMs = GetTickCount64();
                     for (auto it = sessions.begin(); it != sessions.end(); ) {
                         const bool authDead = it->second.authId && !tr_auth_live(state.auth.get(), it->second.authId);
                         if (authDead || it->second.session->expired()) {
-                            const uint64_t dur = it->second.startedAtMs && nowMs >= it->second.startedAtMs
-                                ? (nowMs - it->second.startedAtMs) / 1000u : 0u;
-                            endedLogs.push_back({it->first, it->second.owner, authDead ? "auth-expired" : "expired", dur});
                             expired.push_back(std::move(it->second.session));
-                            it = sessions.erase(it);
+                            it = endSession(sessions, it, state.accessLog, authDead ? "auth-expired" : "expired");
                         } else {
                             ++it;
                         }
@@ -530,14 +547,6 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
                         if (now-*idleSince >= std::chrono::seconds(3)) {
                             shouldRestore = true;
                         }
-                    }
-                }
-                if (!test) {
-                    for (const auto& e : endedLogs) {
-                        AccessLog::shared().record("session-end", {
-                            {"peer", e.peer}, {"id", e.id},
-                            {"duration", std::to_string(e.durSec) + "s"}, {"reason", e.reason}
-                        });
                     }
                 }
                 if (shouldRestore) {
@@ -618,7 +627,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     maintenance.request_stop();
     maintenance.join();
     joinProgDisc();
-    sessions.clear();
+    while (!sessions.empty()) endSession(sessions, sessions.begin(), state.accessLog, "host-stopped");
     if (state.physicalModes) {
         std::lock_guard modeLock(state.displayModeMutex);
         restoreModes();

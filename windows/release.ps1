@@ -5,14 +5,40 @@ param(
     [string]$Cache=(Join-Path $env:LOCALAPPDATA 'CokacRemoteBuild'),
     [string]$OutputDir=(Join-Path (Split-Path $PSScriptRoot -Parent) 'dist'),
     [string]$SignThumbprint=$env:SIGN_THUMBPRINT,
+    [switch]$LocalTestSign,
     [string]$SignTimestampServer=$(if ($env:SIGN_TIMESTAMP_SERVER) { $env:SIGN_TIMESTAMP_SERVER } else { 'http://timestamp.sectigo.com' }),
     [switch]$SkipBuild
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 
+if ($LocalTestSign -and $SignThumbprint) { throw 'Choose either local test signing or a release certificate.' }
+if (!$LocalTestSign -and !$SignThumbprint) {
+    throw 'Release signing certificate required. Supply -SignThumbprint or use -LocalTestSign for private testing.'
+}
+if (!$LocalTestSign) {
+    $SignThumbprint = ($SignThumbprint -replace '\s','').ToUpperInvariant()
+    if ($SignThumbprint -notmatch '^[A-F0-9]{40}$') { throw 'Invalid certificate thumbprint.' }
+    $cert = Get-Item -LiteralPath "Cert:\CurrentUser\My\$SignThumbprint" -ErrorAction Stop
+    if (!$cert.HasPrivateKey -or $cert.Subject -eq $cert.Issuer -or
+        $cert.NotAfter -le (Get-Date) -or $cert.NotBefore -gt (Get-Date)) {
+        throw 'Release builds require a valid CA-issued code signing certificate with a private key.'
+    }
+    $chain = [Security.Cryptography.X509Certificates.X509Chain]::new()
+    try {
+        $chain.ChainPolicy.ApplicationPolicy.Add([Security.Cryptography.Oid]::new('1.3.6.1.5.5.7.3.3')) | Out-Null
+        if (!$chain.Build($cert)) { throw 'Code signing certificate chain validation failed.' }
+        $issuer = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate
+        if (!(Test-Path -LiteralPath "Cert:\LocalMachine\AuthRoot\$($issuer.Thumbprint)")) {
+            throw 'Release signing requires a publicly trusted Windows AuthRoot certificate.'
+        }
+    } finally { $chain.Dispose() }
+    if (!$SignTimestampServer) { throw 'Release signing requires a timestamp server.' }
+}
+$suffix = if ($LocalTestSign) { '-local-test' } else { '' }
+
 $signToolPath=$null
-if ($SignThumbprint) {
+if ($SignThumbprint -or $LocalTestSign) {
     $cmd=Get-Command signtool.exe -ErrorAction SilentlyContinue
     if ($cmd) {
         $signToolPath=$cmd.Source
@@ -29,16 +55,57 @@ if ($SignThumbprint) {
 }
 
 function Invoke-CodeSign([string]$FilePath) {
-    if (-not $SignThumbprint) { return }
+    if ($LocalTestSign) {
+        & $signToolPath sign /fd sha256 /f $testPfx /p $testPassword $FilePath
+        if ($LASTEXITCODE -ne 0) { throw "Local signing failed for $FilePath" }
+        Assert-TestSignature $FilePath $testCert.Thumbprint
+        return
+    }
     Write-Host "Signing $FilePath..."
     & $signToolPath sign /v /as /fd sha256 /sha1 $SignThumbprint /tr $SignTimestampServer /td sha256 $FilePath
     if ($LASTEXITCODE -ne 0) {
         throw "signtool sign failed for $FilePath (exit $LASTEXITCODE)"
     }
-    & $signToolPath verify /pa /all /v $FilePath
+    & $signToolPath verify /pa /all /tw /v $FilePath
     if ($LASTEXITCODE -ne 0) {
         throw "signtool verify failed for $FilePath (exit $LASTEXITCODE)"
     }
+}
+
+# A local test certificate is intentionally untrusted. Verify the pinned signer,
+# signed content and SHA-256 PE image digest without changing machine trust.
+function Assert-TestSignature([string]$FilePath, [string]$Thumbprint) {
+    $data = [IO.File]::ReadAllBytes($FilePath)
+    $pe = [BitConverter]::ToInt32($data, 60)
+    $opt = $pe + 24
+    if ([BitConverter]::ToUInt16($data, $opt) -ne 0x20b) { throw 'Expected PE32+.' }
+    $checksum = $opt + 64
+    $directory = $opt + 112 + 32
+    $offset = [BitConverter]::ToInt32($data, $directory)
+    $size = [BitConverter]::ToInt32($data, ($directory+4))
+    if ($offset -le $directory+8 -or $size -lt 9 -or $offset+$size -ne $data.Length) {
+        throw 'Missing or invalid PE certificate table.'
+    }
+    $cms = [Security.Cryptography.Pkcs.SignedCms]::new()
+    $cms.Decode([byte[]]$data[($offset+8)..($data.Length-1)])
+    $cms.CheckSignature($true)
+    if ($cms.SignerInfos.Count -ne 1 -or $cms.SignerInfos[0].Certificate.Thumbprint -ne $Thumbprint) {
+        throw 'Unexpected test signer.'
+    }
+    $hash = [Security.Cryptography.IncrementalHash]::CreateHash([Security.Cryptography.HashAlgorithmName]::SHA256)
+    try {
+        $hash.AppendData($data, 0, $checksum)
+        $hash.AppendData($data, ($checksum+4), ($directory-$checksum-4))
+        $hash.AppendData($data, ($directory+8), ($offset-$directory-8))
+        $digest = $hash.GetHashAndReset()
+    } finally { $hash.Dispose() }
+    $content = $cms.ContentInfo.Content
+    if ($cms.ContentInfo.ContentType.Value -ne '1.3.6.1.4.1.311.2.1.4' -or $content.Length -lt 34 -or
+        $content[-34] -ne 4 -or $content[-33] -ne 32 -or
+        [BitConverter]::ToString($digest) -ne [BitConverter]::ToString($content, ($content.Length-32))) {
+        throw "Signed image digest mismatch for $FilePath"
+    }
+    Write-Host "Verified local test signature on $([IO.Path]::GetFileName($FilePath))"
 }
 
 if ($SkipBuild) {
@@ -64,7 +131,24 @@ New-Item -ItemType Directory -Force $OutputDir | Out-Null
 $stage=Join-Path ([System.IO.Path]::GetTempPath()) ("CokacRemote-stage-" + [System.Guid]::NewGuid().ToString('N'))
 $bundle=Join-Path $stage 'CokacRemote'
 New-Item -ItemType Directory -Force $bundle | Out-Null
+$testCert = $null
+$testKey = $null
+$testPfx = $null
 try {
+    if ($LocalTestSign) {
+        $testKey = [Security.Cryptography.RSA]::Create(3072)
+        $request = [Security.Cryptography.X509Certificates.CertificateRequest]::new(
+            'CN=CokacRemote Local Test Only', $testKey, [Security.Cryptography.HashAlgorithmName]::SHA256,
+            [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+        $usages = [Security.Cryptography.OidCollection]::new()
+        $null = $usages.Add([Security.Cryptography.Oid]::new('1.3.6.1.5.5.7.3.3'))
+        $request.CertificateExtensions.Add([Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension]::new($usages, $true))
+        $now = [DateTimeOffset]::UtcNow
+        $testCert = $request.CreateSelfSigned($now.AddMinutes(-5), $now.AddDays(7))
+        $testPassword = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+        $testPfx = Join-Path $stage 'local-test.pfx'
+        [IO.File]::WriteAllBytes($testPfx, $testCert.Export([Security.Cryptography.X509Certificates.X509ContentType]::Pfx, $testPassword))
+    }
     $required=@('CokacRemote.exe','cokacremote.com')
     foreach($name in $required){
         $src=Join-Path $out $name
@@ -118,7 +202,7 @@ try {
         $src=Join-Path $root $doc
         if(Test-Path -LiteralPath $src){ Copy-Item -LiteralPath $src -Destination $bundle -Force }
     }
-    $zipPath=Join-Path (Resolve-Path $OutputDir).Path "CokacRemote-$Version-windows-$Architecture.zip"
+    $zipPath=Join-Path (Resolve-Path $OutputDir).Path "CokacRemote-$Version-windows-$Architecture$suffix.zip"
     if(Test-Path -LiteralPath $zipPath){ Remove-Item -LiteralPath $zipPath -Force }
     if ($pythonExe) {
         $zipScript = @'
@@ -197,7 +281,7 @@ else:
 
     $setupSrc=Join-Path $out 'CokacRemote.Setup.exe'
     if(Test-Path -LiteralPath $setupSrc){
-        $setupPath=Join-Path (Resolve-Path $OutputDir).Path "CokacRemote-$Version-windows-$Architecture-setup.exe"
+        $setupPath=Join-Path (Resolve-Path $OutputDir).Path "CokacRemote-$Version-windows-$Architecture$suffix-setup.exe"
         $setupStage=Join-Path $stage 'setup.exe'
         Copy-Item -LiteralPath $setupSrc -Destination $setupStage -Force
         if (-not ('CokacRemoteResEmbed' -as [type])) {
@@ -323,5 +407,8 @@ with open(dst_path, "wb") as f:
         Write-Host "::warning::Windows setup.exe is $installerBytes bytes (>= $budgetLimit B soft guideline)."
     }
 } finally {
+    if ($testCert) { $testCert.Dispose() }
+    if ($testKey) { $testKey.Dispose() }
+    if ($testPfx -and (Test-Path -LiteralPath $testPfx)) { Remove-Item -LiteralPath $testPfx -Force }
     Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
 }

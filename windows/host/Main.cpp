@@ -59,6 +59,46 @@ void waitForServiceHost(DWORD timeoutMs) {
 
 void panel(const wchar_t* params = nullptr);
 
+void showServiceLog(HWND owner, bool ko) {
+    std::string text;
+    if (!tv::AccessLog::readServiceLog(200, text)) {
+        MessageBoxW(owner, ko ? L"서비스 접속 기록을 읽을 수 없습니다." : L"Cannot read service log.",
+                    L"CokacRemote", MB_ICONWARNING);
+        return;
+    }
+    if (text.empty()) text = ko ? "접속 기록이 없습니다." : "No access log entries yet.";
+    std::wstring lines;
+    for (wchar_t c : tv::i18n::toWide(text)) {
+        if (c == L'\n') lines += L'\r';
+        lines += c;
+    }
+    // View a snapshot in memory without leaving a second copy on disk.
+    const auto instance = GetModuleHandleW(nullptr);
+    WNDCLASSW wc{};
+    wc.hInstance = instance;
+    wc.lpszClassName = L"CokacRemoteServiceLog";
+    wc.lpfnWndProc = [](HWND w, UINT msg, WPARAM wp, LPARAM lp) -> LRESULT {
+        if (msg == WM_SIZE) {
+            MoveWindow(GetDlgItem(w, 1), 0, 0, LOWORD(lp), HIWORD(lp), TRUE);
+            return 0;
+        }
+        return DefWindowProcW(w, msg, wp, lp);
+    };
+    RegisterClassW(&wc);
+    HWND frame = CreateWindowW(wc.lpszClassName, ko ? L"서비스 접속 기록 (최근 200개)" : L"Service access log (last 200)",
+                               WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 920, 520, nullptr, nullptr, instance, nullptr);
+    if (!frame) return;
+    HWND edit = CreateWindowW(L"EDIT", lines.c_str(), WS_CHILD | WS_VISIBLE | ES_READONLY | ES_MULTILINE |
+                              WS_VSCROLL | WS_HSCROLL | ES_AUTOHSCROLL, 0, 0, 0, 0, frame, (HMENU)1, instance, nullptr);
+    if (!edit) { DestroyWindow(frame); return; }
+    SendMessageW(edit, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
+    RECT rect{};
+    GetClientRect(frame, &rect);
+    MoveWindow(edit, 0, 0, rect.right, rect.bottom, TRUE);
+    ShowWindow(frame, SW_SHOWNORMAL);
+    SendMessageW(edit, WM_VSCROLL, SB_BOTTOM, 0);
+}
+
 void closeExistingTrayAndWait(DWORD timeoutMs) {
     HWND existing = FindWindowW(L"CokacRemoteHost", nullptr);
     if (!existing) return;
@@ -167,6 +207,10 @@ LRESULT CALLBACK messages(HWND window, UINT msg, WPARAM w, LPARAM l) {
         DestroyMenu(menu);
         if (choice == 1) panel();
         if (choice == 4) {
+            if (tv::serviceManaged() || isServiceHostRunning()) {
+                showServiceLog(window, isKo);
+                return 0;
+            }
             auto& log = tv::AccessLog::shared();
             log.ensureFileExists();
             if (!log.path().empty()) {

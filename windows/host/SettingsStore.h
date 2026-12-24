@@ -12,10 +12,10 @@ inline constexpr const wchar_t* kLocalKeyHeaderW = L"X-CokacRemote-Local";
 inline constexpr size_t kLocalKeyBytes = 32;
 inline constexpr size_t kLocalKeyHexLen = kLocalKeyBytes * 2;
 
-// Thread-safe read of %LOCALAPPDATA%\CokacRemote\settings.json (returns {} on missing/corrupt).
+// Thread-safe read of %ProgramData%\CokacRemote\settings.json (returns {} on missing/corrupt).
 JsonDoc read();
 
-// Thread-safe atomic read-modify-write of %LOCALAPPDATA%\CokacRemote\settings.json.
+// Thread-safe atomic read-modify-write of %ProgramData%\CokacRemote\settings.json.
 // Holds a process-wide mutex across read -> mutate -> atomic temp-file replace.
 bool update(const std::function<void(MutJsonVal)>& mutate, std::string* err = nullptr);
 

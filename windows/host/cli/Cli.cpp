@@ -6,6 +6,7 @@
 #include "HttpClient.h"
 #include "I18n.h"
 #include "SettingsStore.h"
+#include "Service.h"
 #include "Tailnet.h"
 #include "WakeOnLAN.h"
 #include "WinFs.h"
@@ -451,6 +452,14 @@ int runLog(const std::vector<std::string>& args) {
             return fail("Usage: cokacremote log [N] (1..100000)");
         }
         count = parsed;
+    }
+    if (serviceManaged()) {
+        std::string text;
+        if (!AccessLog::readServiceLog(count, text))
+            return fail("Cannot read service log. Check the service or request fewer entries.");
+        if (text.empty()) std::puts("No access log entries yet.");
+        else std::fwrite(text.data(), 1, text.size(), stdout);
+        return 0;
     }
     auto lines = AccessLog::shared().tail(count);
     if (lines.empty()) {

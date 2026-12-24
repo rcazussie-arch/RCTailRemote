@@ -1,4 +1,6 @@
 #include "AccessLog.h"
+#include "HttpClient.h"
+#include "SettingsStore.h"
 #include "WinFs.h"
 #include <windows.h>
 #include <aclapi.h>
@@ -168,8 +170,14 @@ std::wstring fileNameOf(const std::wstring& path) {
 bool readFileContent(const std::wstring& path, std::string& out) {
     out.clear();
     HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                           nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+                           nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (h == INVALID_HANDLE_VALUE) return false;
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(h, &info) || info.nNumberOfLinks != 1 ||
+        (info.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY))) {
+        CloseHandle(h);
+        return false;
+    }
     LARGE_INTEGER sz{};
     if (!GetFileSizeEx(h, &sz) || sz.QuadPart <= 0 || sz.QuadPart > 32LL * 1024 * 1024) {
         CloseHandle(h);
@@ -213,7 +221,7 @@ std::vector<std::wstring> listArchives(const std::wstring& logPath) {
     HANDLE h = FindFirstFileW(fs::join(dir, prefix + L"*").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) return names;
     do {
-        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) continue;
+        if ((fd.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0) continue;
         std::wstring name(fd.cFileName);
         if (name.rfind(prefix, 0) == 0) {
             names.push_back(std::move(name));
@@ -399,6 +407,23 @@ std::wstring AccessLog::defaultPath() {
 AccessLog& AccessLog::shared() {
     static AccessLog instance(defaultPath());
     return instance;
+}
+
+bool AccessLog::readServiceLog(size_t count, std::string& text) {
+    text.clear();
+    const auto key = settings::readLocalKey();
+    if (key.empty()) return false;
+    std::wstring headers = std::wstring(settings::kLocalKeyHeaderW) + L": " +
+                           std::wstring(key.begin(), key.end()) + L"\r\n";
+    const std::wstring path = L"/api/access-log?count=" + std::to_wstring(count);
+    http::RequestOptions opts;
+    opts.path = path.c_str();
+    opts.headers = headers.c_str();
+    opts.maxBytes = kMaxReadBytes;
+    auto result = http::requestDirect(L"127.0.0.1", 17581, opts);
+    if (!result.transportOk || result.truncated || result.status != 200) return false;
+    text = std::move(result.body);
+    return true;
 }
 
 AccessLog::AccessLog(std::wstring path, size_t maxBytes, uint64_t repeatIntervalMs)

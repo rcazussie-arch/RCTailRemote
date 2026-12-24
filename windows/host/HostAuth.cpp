@@ -298,7 +298,7 @@ void registerTailnetAuth(http::Server& server, HostState& state) {
             for (auto i = state.sessions.begin(); i != state.sessions.end();) {
                 if (i->second.authId != out.id) { ++i; continue; }
                 closed.push_back(std::move(i->second.session));
-                i = state.sessions.erase(i);
+                i = endSession(state.sessions, i, state.accessLog, "logout");
             }
         }
         return true;

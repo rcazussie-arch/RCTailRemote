@@ -1,5 +1,6 @@
 #pragma once
 #include "DirectNetwork.h"
+#include "AccessLog.h"
 #include "PasswordAuth.h"
 #include "rtc/Session.h"
 #include "Tailnet.h"
@@ -19,6 +20,19 @@ using Req = http::Request;
 using Res = http::Response;
 struct Active { std::string owner, hostIP, clientId; bool direct = false; std::shared_ptr<Session> session; uint64_t authId = 0; uint64_t startedAtMs = 0; };
 using SessionMap = tv::FlatMap<std::string, Active>;
+// Caller holds the session lock. Pending offers have no start time and
+// must never produce a session-end without a matching session-start.
+inline SessionMap::iterator endSession(SessionMap& sessions, SessionMap::iterator it,
+                                       AccessLog* log, std::string_view reason) {
+    const auto& active = it->second;
+    if (log && active.startedAtMs) {
+        const auto now = GetTickCount64();
+        const auto seconds = now > active.startedAtMs ? (now - active.startedAtMs) / 1000 : 0;
+        log->record("session-end", {{"peer", active.owner}, {"id", it->first},
+                                    {"duration", std::to_string(seconds) + "s"}, {"reason", reason}});
+    }
+    return sessions.erase(it);
+}
 struct AuthFailures {
     tv::FlatMap<std::string, std::vector<std::chrono::steady_clock::time_point>> byPeer;
     void clear() {
@@ -47,6 +61,7 @@ struct HostState {
     Transfer transfer;
     updater::RemoteManager updaterMgr;
     SessionMap sessions;
+    AccessLog* accessLog = nullptr;
     bool restorePending = false;
     std::optional<std::chrono::steady_clock::time_point> idleSince;
     std::function<bool(const Req&)> local;

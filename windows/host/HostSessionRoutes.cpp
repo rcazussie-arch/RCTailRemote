@@ -86,7 +86,7 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
                 for (auto it = sessions.begin(); it != sessions.end(); ) {
                     if (it->second.owner == owner) {
                         kicked.push_back(std::move(it->second.session));
-                        it = sessions.erase(it);
+                        it = endSession(sessions, it, state.accessLog, "direction-switched");
                     } else {
                         ++it;
                     }
@@ -185,7 +185,7 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
                 rejectStatus = 401;
                 rejectMsg = "Authentication required.";
             } else {
-                sessions.emplace(key, Active{owner, ip, clientId, isDirect, session, r.authId, GetTickCount64()});
+                sessions.emplace(key, Active{owner, ip, clientId, isDirect, session, r.authId});
                 idleSince.reset();
             }
         }
@@ -253,20 +253,23 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
                 for (auto it = sessions.begin(); it != sessions.end(); ) {
                     if (it->first != key && it->second.clientId != clientId) {
                         displaced.push_back(std::move(it->second.session));
-                        it = sessions.erase(it);
+                        it = endSession(sessions, it, state.accessLog, "session-replaced");
                     } else {
                         ++it;
                     }
                 }
+            }
+            auto& active = sessions.find(key)->second;
+            active.startedAtMs = GetTickCount64();
+            if (state.accessLog) {
+                state.accessLog->record("session-start", {{"peer", owner}, {"id", key},
+                                       {"host", dns}, {"codec", codec.empty() ? "auto" : codec}});
             }
         }
         if (!displaced.empty()) {
             const std::string msg = "session-replaced";
             for (const auto& s : displaced) s->sendMessage(msg);
             displaced.clear();
-        }
-        if (!test) {
-            AccessLog::shared().record("session-start", {{"peer", owner}, {"id", key}, {"codec", codec.empty() ? "auto" : codec}});
         }
         auto doc = MutJsonDoc::object();
         doc.root().set("sessionID", key)
@@ -278,8 +281,6 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
         std::string ip;
         std::string networkPath;
         bool sessDirect = false;
-        std::string endPeer;
-        uint64_t endDurSec = 0;
         {
             std::lock_guard lock(mutex);
             auto i = sessions.find(r.segment);
@@ -298,20 +299,10 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
             }
             if (r.method == "DELETE") {
                 recordSessionDiagLocked(state, session->diagnostics());
-                endPeer = i->second.owner;
-                const uint64_t nowMs = GetTickCount64();
-                endDurSec = (i->second.startedAtMs && nowMs >= i->second.startedAtMs)
-                    ? (nowMs - i->second.startedAtMs) / 1000u : 0u;
-                sessions.erase(i);
+                endSession(sessions, i, state.accessLog, "closed");
             }
         }
         if (r.method == "DELETE") {
-            if (!test) {
-                AccessLog::shared().record("session-end", {
-                    {"peer", endPeer}, {"id", r.segment},
-                    {"duration", std::to_string(endDurSec) + "s"}, {"reason", "closed"}
-                });
-            }
             return replyEmpty(res);
         }
         if (r.method == "POST" && r.path.ends_with("/stream")) {

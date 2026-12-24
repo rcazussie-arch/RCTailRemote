@@ -19,6 +19,7 @@ on:
       - 'tailrtc/**'
       - 'macos/**'
       - 'windows/**'
+      - 'tests/windows/**'
       - 'shared/**'
       - '.github/workflows/ci-checks.yml'
   workflow_dispatch:
@@ -213,8 +214,12 @@ jobs:
 
       - name: Build Windows host and unit tests
         shell: pwsh
-        run: .\windows\build.ps1 -Architecture x64 -Version 1.4.10 -Cache .\.build -UnitTests
+        run: .\windows\build.ps1 -Architecture x64 -Version 1.4.10 -Cache .\.build -UnitTests -HttpTests
 
       - name: Run Windows CTest suite
         shell: pwsh
         run: ctest --test-dir .\.build\build-x64 -C Release --output-on-failure
+
+      - name: Run isolated Windows HTTP tests
+        shell: pwsh
+        run: python tests/windows/test_http_contract.py --host .\.build\build-x64\Release\cokacremote-http-test.exe

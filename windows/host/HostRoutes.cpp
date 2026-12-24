@@ -632,7 +632,7 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
             for (auto it = sessions.begin(); it != sessions.end(); ) {
                 if (it->second.session->currentDisplayId() == removedId) {
                     ended.push_back(std::move(it->second.session));
-                    it = sessions.erase(it);
+                    it = endSession(sessions, it, state.accessLog, "display-removed");
                 } else {
                     ++it;
                 }

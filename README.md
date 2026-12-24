@@ -7,7 +7,7 @@ CokacRemote is a modified version of **[TailRemote](https://github.com/LewisOrto
 ## What this fork changes
 
 - **A remote password is required.** Every remote connection must enter a password set on the host before it can see the screen, send input, use the clipboard or transfer files. Until one is set, remote access is refused. Details and limits are in [SECURITY.md](SECURITY.md).
-- **An access log.** Sign-ins that worked or failed, and remote sessions starting and ending, are recorded on the host in `~/Library/Logs/CokacRemote/access.log` (macOS) or `%LOCALAPPDATA%\CokacRemote\Logs\access.log` (Windows). It never contains passwords or anything shown or typed.
+- **An access log.** Run `cokacremote log` to see sign-ins and session start and end times. The host writes to `~/Library/Logs/CokacRemote/access.log` on macOS, `%LOCALAPPDATA%\CokacRemote\Logs\access.log` on Windows, or `%ProgramData%\CokacRemote\Logs\access.log` in Windows service mode.
 - **Tailscale only.** Direct Network (LAN / other VPN) mode is disabled, because it would carry the password over plain HTTP. Media UDP sockets are bound directly to the Tailscale interface (`IP_BOUND_IF` on macOS, `IP_UNICAST_IF` + `WSARecvMsg` `IP_PKTINFO`/`IPV6_PKTINFO` on Windows).
 - **No auto-update.** The host never contacts an update server. New versions are published as [releases](https://github.com/kstost/cokactail/releases) of this repository.
 - **Locale packs are served by the host** instead of a CDN.
@@ -33,7 +33,7 @@ open ~/Applications/CokacRemote.app
 ```powershell
 # Windows x64 (Visual Studio C++ Build Tools + Windows 10/11 SDK + Ninja/CMake)
 .\windows\build.ps1 -Architecture x64 -Version 1.4.10
-.\windows\release.ps1 -Architecture x64 -Version 1.4.10
+.\windows\release.ps1 -Architecture x64 -Version 1.4.10 -LocalTestSign -OutputDir .\dist\local-test
 ```
 
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for signing and tests.
