@@ -2,6 +2,7 @@
 #include "GraphicsCapture.h"
 #include "TimerResolution.h"
 
+#include "DriverShellSync.h"
 #include <d3d10.h>
 #include <d3d11_1.h>
 #include <roapi.h>
@@ -166,8 +167,7 @@ bool serveCapture(HANDLE pipe, const StartRequest& request, Security& security, 
     if (!findTarget(request, target)) return false;
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> context;
-    if (FAILED(D3D11CreateDevice(target.adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr,
-            D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, &context)))
+    if (FAILED(createAdapterDevice(target.adapter.Get(), D3D11_CREATE_DEVICE_BGRA_SUPPORT, &device, &context)))
         return false;
     ComPtr<ID3D10Multithread> protection;
     if (FAILED(context.As(&protection))) return false;

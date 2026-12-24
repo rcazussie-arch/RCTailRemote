@@ -13,7 +13,7 @@
 #include "../../panel/BrowserSelect.h"
 #include <windows.h>
 #include <shellapi.h>
-#include <shlobj.h>
+#include "DriverShellSync.h"
 #include <winhttp.h>
 #include <algorithm>
 #include <cctype>
@@ -586,7 +586,7 @@ int runConnect(const std::vector<std::string>& args) {
         std::wstring params = L"--app=\"" + urlW + L"\"";
         if (clean) {
             PWSTR localApp = nullptr;
-            if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &localApp)) && localApp) {
+            if (SUCCEEDED(getKnownFolderPath(FOLDERID_LocalAppData, nullptr, &localApp)) && localApp) {
                 std::wstring profileDir = fs::join(fs::join(localApp, L"CokacRemote"), L"ViewerProfile");
                 CoTaskMemFree(localApp);
                 fs::createDirectories(profileDir);

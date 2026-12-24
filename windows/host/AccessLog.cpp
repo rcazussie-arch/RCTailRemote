@@ -5,7 +5,7 @@
 #include <windows.h>
 #include <aclapi.h>
 #include <sddl.h>
-#include <shlobj.h>
+#include "DriverShellSync.h"
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
@@ -30,7 +30,7 @@ bool isRunningAsSystemAccount() {
 
 std::wstring knownLogsPath(REFKNOWNFOLDERID id) {
     PWSTR p = nullptr;
-    if (FAILED(SHGetKnownFolderPath(id, 0, nullptr, &p)) || !p) return {};
+    if (FAILED(getKnownFolderPath(id, nullptr, &p)) || !p) return {};
     std::wstring base(p);
     CoTaskMemFree(p);
     return fs::join(fs::join(fs::join(base, L"CokacRemote"), L"Logs"), L"access.log");

@@ -1,7 +1,7 @@
 #include "Tailnet.h"
 #include "WinFs.h"
 #include <windows.h>
-#include <shlobj.h>
+#include "DriverShellSync.h"
 #include <algorithm>
 #include <thread>
 
@@ -37,7 +37,7 @@ std::wstring queryTailscaleServiceBinaryPath() {
 
 std::wstring resolveTailscaleExe() {
     PWSTR programFiles = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_ProgramFiles, 0, nullptr, &programFiles)) && programFiles) {
+    if (SUCCEEDED(getKnownFolderPath(FOLDERID_ProgramFiles, nullptr, &programFiles)) && programFiles) {
         auto exe = fs::join(fs::join(programFiles, L"Tailscale"), L"tailscale.exe");
         CoTaskMemFree(programFiles);
         if (fs::isRegularFile(exe)) return exe;

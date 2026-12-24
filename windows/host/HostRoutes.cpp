@@ -211,11 +211,19 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
         }
         reply(res, doc);
     });
-    auto buildStatusDoc = [&, isDirect](const Req& r) {
+    auto buildStatusDoc = [&, isDirect, writeLanList](const Req& r) {
         auto doc = MutJsonDoc::object();
         auto payload = doc.root();
         const bool hostLocal = !isDirect && local(r);
         auto outputs = available();
+        // Folder resolution can wait for GPU initialization. Keep it outside
+        // the session lock so maintenance and shutdown can still progress.
+        const bool capsIme = capsLockSwitchesIme();
+        const auto localLans = wol::activeLanInterfaces();
+        std::vector<CachedPeerWol> cached;
+        if (!isDirect && !localLans.empty()) cached = wol::loadCachedPeers();
+        if (hostLocal) payload.set("skippedUpdateVersion", skippedUpdateVersion());
+
         std::lock_guard lock(mutex);
         payload.set("name", deviceName())
                .set("platform", "windows")
@@ -243,7 +251,7 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
         payload.set("connections", static_cast<uint64_t>(sessions.size()))
                .set("networkError", net.error)
                .set("launchAtLogin", launchAtLogin())
-               .set("capsLockSwitchesIme", capsLockSwitchesIme())
+               .set("capsLockSwitchesIme", capsIme)
                .set("remoteUnlock", serviceInstalled())
                .set("passwordSet", tr_auth_has_password(state.auth.get()))
                .set("displayModes", physicalModes)
@@ -298,56 +306,49 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
         }
         writeUpdateStatus(payload.addObj("update"), updaterMgr.snapshot());
         writeDirectStatus(payload.addObj("direct"), directCfg, directError, hostLocal);
-        const auto localLans = wol::activeLanInterfaces();
         writeLanList(payload.addArr("lan"), localLans);
-        if (!isDirect && !localLans.empty()) {
-            auto cached = wol::loadCachedPeers();
-            if (!cached.empty()) {
-                struct WakeableRow {
-                    std::string id, name, deviceType, mac, broadcast, subnet, lastSeen;
-                };
-                std::vector<WakeableRow> wakeable;
-                for (const auto& entry : cached) {
-                    bool isOnline = false;
-                    std::string lastSeen;
-                    for (const auto& p : net.peers) {
-                        if (p.id == entry.id || (!entry.dns.empty() && p.dns == entry.dns)) {
-                            if (p.online) {
-                                isOnline = true;
-                            } else {
-                                lastSeen = p.lastSeen;
-                            }
-                            break;
+        if (!cached.empty()) {
+            struct WakeableRow {
+                std::string id, name, deviceType, mac, broadcast, subnet, lastSeen;
+            };
+            std::vector<WakeableRow> wakeable;
+            for (const auto& entry : cached) {
+                bool isOnline = false;
+                std::string lastSeen;
+                for (const auto& p : net.peers) {
+                    if (p.id == entry.id || (!entry.dns.empty() && p.dns == entry.dns)) {
+                        if (p.online) {
+                            isOnline = true;
+                        } else {
+                            lastSeen = p.lastSeen;
                         }
-                    }
-                    if (isOnline) continue;
-                    for (const auto& iface : entry.lan) {
-                        if (wol::matchesSubnet(localLans, iface.subnet, iface.ip)) {
-                            wakeable.push_back({entry.id, entry.name, entry.deviceType, iface.mac, iface.broadcast, iface.subnet, std::move(lastSeen)});
-                            break;
-                        }
+                        break;
                     }
                 }
-                if (!wakeable.empty()) {
-                    tv::insertionSort(wakeable.begin(), wakeable.end(), [](const WakeableRow& a, const WakeableRow& b) {
-                        return a.name < b.name;
-                    });
-                    auto arr = payload.addArr("wakeablePeers");
-                    for (const auto& w : wakeable) {
-                        auto row = arr.pushObj();
-                        row.set("id", w.id)
-                           .set("name", w.name)
-                           .set("mac", w.mac)
-                           .set("broadcast", w.broadcast)
-                           .set("subnet", w.subnet);
-                        if (!w.deviceType.empty()) row.set("deviceType", w.deviceType);
-                        if (!w.lastSeen.empty() && w.lastSeen.rfind("0001-", 0) != 0) row.set("lastSeen", w.lastSeen);
+                if (isOnline) continue;
+                for (const auto& iface : entry.lan) {
+                    if (wol::matchesSubnet(localLans, iface.subnet, iface.ip)) {
+                        wakeable.push_back({entry.id, entry.name, entry.deviceType, iface.mac, iface.broadcast, iface.subnet, std::move(lastSeen)});
+                        break;
                     }
                 }
             }
-        }
-        if (hostLocal) {
-            payload.set("skippedUpdateVersion", skippedUpdateVersion());
+            if (!wakeable.empty()) {
+                tv::insertionSort(wakeable.begin(), wakeable.end(), [](const WakeableRow& a, const WakeableRow& b) {
+                    return a.name < b.name;
+                });
+                auto arr = payload.addArr("wakeablePeers");
+                for (const auto& w : wakeable) {
+                    auto row = arr.pushObj();
+                    row.set("id", w.id)
+                       .set("name", w.name)
+                       .set("mac", w.mac)
+                       .set("broadcast", w.broadcast)
+                       .set("subnet", w.subnet);
+                    if (!w.deviceType.empty()) row.set("deviceType", w.deviceType);
+                    if (!w.lastSeen.empty() && w.lastSeen.rfind("0001-", 0) != 0) row.set("lastSeen", w.lastSeen);
+                }
+            }
         }
         return doc;
     };

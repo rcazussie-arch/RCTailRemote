@@ -3,6 +3,7 @@
 #include "DesktopSync.h"
 #include "GraphicsCapture.h"
 #include "WgcTrayBridge.h"
+#include "DriverShellSync.h"
 #include <d3d10.h>
 #include <dxgi1_6.h>
 #include <shellscalingapi.h>
@@ -448,9 +449,8 @@ bool Desktop::init(const Display& display, std::string* err, int targetWidth, in
             }
         }
     }
-    const HRESULT devHr = D3D11CreateDevice(captureAdapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr,
-            D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
-            nullptr, 0, D3D11_SDK_VERSION, &device_, nullptr, &context_);
+    const HRESULT devHr = createAdapterDevice(captureAdapter.Get(),
+            D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT, &device_, &context_);
     if (FAILED(devHr)) {
         if (shouldUseSoftwareGdiFallback(!monitorCapture_, false, true, false)) {
             return initSoftwareGdiFallback(err, false);

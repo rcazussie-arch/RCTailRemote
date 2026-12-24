@@ -264,6 +264,25 @@ class HTTPContract(unittest.TestCase):
                 self.assertEqual(self.request(path, 'POST', h)[0], 403)
         with Wire(self.port) as c:
             c.send('GET / HTTP/1.1\r\n\r\n'); self.assertEqual(c.response()[0], 403)
+    def test_status_during_startup_and_shutdown(self):
+        # The first authenticated polls can overlap GPU driver initialization.
+        port, token = self.enable()
+        landing = self.request('/?token=' + token, port=port)
+        self.assertEqual(landing[0], 200)
+        cookie = landing[1]['set-cookie'].split(';', 1)[0]
+        self.assertEqual(self.request('/api/status', port=port)[0], 401)
+        headers = {'Cookie': cookie}
+        for _ in range(3):
+            status, _, body = self.request('/api/status', headers=headers, port=port)
+            self.assertEqual(status, 200)
+            self.assertIs(json.loads(body)['localSettings'], False)
+        status, _, body = self.request('/api/status')
+        self.assertEqual(status, 200)
+        self.assertIs(json.loads(body)['localSettings'], True)
+        self.proc.stdin.write('stop\n')
+        self.proc.stdin.flush()
+        self.assertEqual(self.proc.wait(timeout=4), 0)
+
     def test_direct_bootstrap_cookie_and_auth(self):
         p, token = self.enable(); origin = f'http://127.0.0.1:{p}'
         r = self.request('/?token='+token+'&other=value', port=p)

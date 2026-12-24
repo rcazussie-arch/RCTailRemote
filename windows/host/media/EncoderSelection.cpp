@@ -1,6 +1,7 @@
 #include "Encoder.h"
 #include "EncoderSelection.h"
 #include "SmallContainers.h"
+#include "DriverShellSync.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -139,8 +140,7 @@ std::unique_ptr<Encoder> selectEncoder(ID3D11Texture2D* sample, UINT vendor, Vid
                 (d.AdapterLuid.LowPart == info.AdapterLuid.LowPart && d.AdapterLuid.HighPart == info.AdapterLuid.HighPart))
                 continue;
             ComPtr<ID3D11Device> device;
-            if (FAILED(D3D11CreateDevice(other.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
-                nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, nullptr)))
+            if (FAILED(createAdapterDevice(other.Get(), D3D11_CREATE_DEVICE_VIDEO_SUPPORT, &device)))
                 continue;
             ComPtr<ID3D10Multithread> guard;
             if (SUCCEEDED(device.As(&guard))) guard->SetMultithreadProtected(TRUE);
@@ -224,8 +224,7 @@ std::unique_ptr<Encoder> selectNv12Encoder(int width, int height, VideoCodec cod
             DXGI_ADAPTER_DESC1 d{};
             if (FAILED(adapter->GetDesc1(&d)) || (d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) continue;
             ComPtr<ID3D11Device> device;
-            if (FAILED(D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
-                nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, nullptr)))
+            if (FAILED(createAdapterDevice(adapter.Get(), D3D11_CREATE_DEVICE_VIDEO_SUPPORT, &device)))
                 continue;
             ComPtr<ID3D10Multithread> guard;
             if (SUCCEEDED(device.As(&guard))) guard->SetMultithreadProtected(TRUE);
@@ -300,8 +299,7 @@ bool supportsHardwareHEVC() {
         DXGI_ADAPTER_DESC1 d{};
         if (FAILED(adapter->GetDesc1(&d)) || (d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) continue;
         ComPtr<ID3D11Device> device;
-        if (FAILED(D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
-            nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, nullptr)))
+        if (FAILED(createAdapterDevice(adapter.Get(), D3D11_CREATE_DEVICE_VIDEO_SUPPORT, &device)))
             continue;
         ComPtr<ID3D10Multithread> guard;
         if (SUCCEEDED(device.As(&guard))) guard->SetMultithreadProtected(TRUE);

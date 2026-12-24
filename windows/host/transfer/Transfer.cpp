@@ -3,7 +3,7 @@
 #include "I18n.h"
 #include "WinFs.h"
 #include <objbase.h>
-#include <shlobj.h>
+#include "DriverShellSync.h"
 #include <wtsapi32.h>
 #include <algorithm>
 #include <chrono>
@@ -43,9 +43,9 @@ bool knownFolder(REFKNOWNFOLDERID id, std::wstring& out, std::string* err = null
     }
 
     PWSTR p = nullptr;
-    HRESULT hr = SHGetKnownFolderPath(id, 0, userToken, &p);
+    HRESULT hr = getKnownFolderPath(id, userToken, &p);
     if (FAILED(hr) && userToken && !isSys)
-        hr = SHGetKnownFolderPath(id, 0, nullptr, &p);
+        hr = getKnownFolderPath(id, nullptr, &p);
     if (userToken) CloseHandle(userToken);
     if (FAILED(hr) || !p) {
         if (err) *err = "Could not resolve destination folder";

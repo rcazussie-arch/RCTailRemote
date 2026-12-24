@@ -4,7 +4,7 @@
 #include <aclapi.h>
 #include <bcrypt.h>
 #include <sddl.h>
-#include <shlobj.h>
+#include "DriverShellSync.h"
 #include <wtsapi32.h>
 #include <algorithm>
 #include <atomic>
@@ -29,7 +29,7 @@ bool isRunningAsSystem() {
 
 std::wstring knownFolderPath(REFKNOWNFOLDERID id, HANDLE token = nullptr) {
     PWSTR p = nullptr;
-    HRESULT hr = SHGetKnownFolderPath(id, 0, token, &p);
+    HRESULT hr = getKnownFolderPath(id, token, &p);
     if (FAILED(hr) || !p)
         return {};
     std::wstring dir(p);
