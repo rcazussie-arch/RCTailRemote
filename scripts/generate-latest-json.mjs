@@ -29,14 +29,14 @@ function sha256File(filePath) {
 const args = parseArgs(process.argv);
 const version = String(args.version || '').replace(/^v/, '');
 const tag = args.tag || `v${version}`;
-const repo = args.repo || process.env.GITHUB_REPOSITORY || 'cokacremote/cokacremote';
+const repo = args.repo || process.env.GITHUB_REPOSITORY || 'rcazussie-arch/RCTailRemote';
 const artifactsDir = args['artifacts-dir'] || 'release-artifacts';
 const r2Base = (args['r2-base'] || 'https://dl.tailremote.com/releases').replace(/\/+$/, '');
 const outputPath = args.output || 'latest.json';
 const notes = (typeof args.notes === 'string' && args.notes.trim()) ||
   (typeof args['notes-file'] === 'string' && existsSync(args['notes-file'])
     ? readFileSync(args['notes-file'], 'utf8').trim() : '') ||
-  `CokacRemote ${version}`;
+  `RCTailRemote ${version}`;
 
 if (!version) {
   console.error('Usage: generate-latest-json.mjs --version <x.y.z> --artifacts-dir <dir> [--repo <owner/repo>] [--output <path>]');
@@ -45,16 +45,25 @@ if (!version) {
 
 const files = existsSync(artifactsDir) ? readdirSync(artifactsDir) : [];
 
+// Retain the original filename in download URLs for older releases.
+function artifact(suffix) {
+  const names = ['RCTailRemote', 'CokacRemote'].map(name => `${name}-${version}-${suffix}`);
+  return names.find(name => files.includes(name)) || names[0];
+}
+
+const mac = artifact('arm64.zip');
+const macIntel = artifact('x86_64.zip');
+const setup = artifact('windows-x64-setup.exe');
+const windows = artifact('windows-x64.zip');
 const matchers = [
-  ['macos-arm64', (f) => f === `CokacRemote-${version}-arm64.zip`],
-  ['macos-x86_64', (f) => f === `CokacRemote-${version}-x86_64.zip`],
-  ['windows-x64-setup', (f) => f === `CokacRemote-${version}-windows-x64-setup.exe`],
-  ['windows-x64', (f) => f === `CokacRemote-${version}-windows-x64.zip`],
+  ['macos-arm64', (f) => f === mac],
+  ['macos-x86_64', (f) => f === macIntel],
+  ['windows-x64-setup', (f) => f === setup],
+  ['windows-x64', (f) => f === windows],
   ['linux-arch-x86_64', (f) => /^cokacremote-.*\.pkg\.tar\.zst$/.test(f)],
 ];
 
-const required = [`CokacRemote-${version}-arm64.zip`, `CokacRemote-${version}-arm64.dmg`,
-  `CokacRemote-${version}-windows-x64.zip`, `CokacRemote-${version}-windows-x64-setup.exe`];
+const required = [mac, artifact('arm64.dmg'), windows, setup];
 const missing = required.filter(name => !files.includes(name));
 if (missing.length) throw new Error('Missing release artifacts: ' + missing.join(', '));
 const platforms = {};

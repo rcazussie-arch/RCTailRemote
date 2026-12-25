@@ -108,7 +108,7 @@ void printHelp() {
         "  cokacremote wake <peer|mac>         Send Wake-on-LAN packet to an offline peer or MAC\n"
         "  cokacremote --help                  Show this help message\n"
         "\n"
-        "Troubleshooting & agent guide: https://github.com/kstost/cokactail/blob/main/SKILL.md\n",
+        "Troubleshooting & agent guide: https://github.com/rcazussie-arch/RCTailRemote/blob/main/SKILL.md\n",
         stdout);
     std::fflush(stdout);
 }

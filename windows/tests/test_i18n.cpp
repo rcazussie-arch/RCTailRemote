@@ -27,6 +27,15 @@ static void testAllLocalesAndKeys() {
 
     for (const char* lang : kLocales) {
         CHECK(isSupportedLanguage(lang));
+        const auto help = tr(lang, Key::InstConnectionHelp);
+        for (const auto* route : {L"Mac → Windows", L"Windows → Windows", L"Windows → Mac"})
+            CHECK(help.find(route) != std::wstring::npos);
+        for (const auto* term : {L"RCTailRemote", L"Tailscale", L"HTTPS"})
+            CHECK(help.find(term) != std::wstring::npos);
+        CHECK(help.find(L"CokacRemote") == std::wstring::npos);
+        for (const auto key : {Key::SectionShareThisPc, Key::SectionMyDevices})
+            CHECK(tr(lang, key).find(L" · ") != std::wstring::npos);
+        CHECK(tr(lang, Key::InstConnectionGuide).find(L"Mac") != std::wstring::npos);
         for (size_t k = 0; k < keyCount; ++k) {
             const Key key = static_cast<Key>(k);
             const std::wstring val = tr(lang, key);
@@ -43,6 +52,10 @@ static void testAllLocalesAndKeys() {
 
     for (auto lang : {"en", "ko", "ja", "zh-Hans", "zh-Hant", "fr", "es", "pt", "de"})
         CHECK(toUtf8(tr(lang, Key::AppTitle)) == "RCTailRemote");
+    CHECK(tr("en", Key::SectionShareThisPc).starts_with(L"Host · "));
+    CHECK(tr("en", Key::SectionMyDevices).starts_with(L"Remote · "));
+    CHECK(tr("ko", Key::SectionShareThisPc).starts_with(L"호스트 · "));
+    CHECK(tr("ko", Key::SectionMyDevices).starts_with(L"리모트 · "));
     CHECK(toUtf8(tr("en", Key::DirectPortHint)) == "1024\xE2\x80\x93" "65535 (excluding 7443 and 17581)");
     CHECK(toUtf8(tr("en", Key::AiTailscaleFailed)) == "Tailscale connection hit an unexpected issue.");
     CHECK(toUtf8(tr("zh-Hans", Key::BtnCopyLink)) == "\xE5\xA4\x8D\xE5\x88\xB6\xE9\x93\xBE\xE6\x8E\xA5");

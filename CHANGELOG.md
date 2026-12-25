@@ -3,6 +3,13 @@
 All notable changes are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## RCTailRemote 1.4.10 (unreleased)
+
+- **Mac** — Only the display name changed from CokacRemote to RCTailRemote.
+- **Windows** — Host shows the link for this PC. Remote lists other computers you can control.
+- The included `Connection-Guide.txt` covers both directions between Mac and Windows.
+- **Source link** — "Source code" on the connection screen opens the exact commit a package was built from. Help and security links point at this repository instead of CokacRemote.
+
 ## CokacRemote 1.4.10 (unreleased)
 
 - **Remote Unlock and remote access at the login window are removed**: nothing of CokacRemote runs as root any more. A locked Mac can still be unlocked remotely: open its address and type the account password. A Mac that has restarted can be reached only after someone has logged in at it. The menu item, the checkbox and `cokacremote login-window` are gone. If an earlier version had turned these on, this one removes the background service and the root-owned files the first time it starts, and says so if it could not.

@@ -449,3 +449,67 @@ test('inputSender forwards repeated edge-pinned moves while deduplicating interi
   }
   send.cancelPending();
 });
+
+// Drive the real sender with deterministic browser queue-drain notifications.
+function simulateDrag(t, drainMs) {
+  let now = 10;
+  const timers = new Map();
+  let timerId = 0;
+  t.mock.method(performance, 'now', () => now);
+  t.mock.method(globalThis, 'setTimeout', (fn, delay) => {
+    timers.set(++timerId, { fn, at: now + Math.max(1, delay) });
+    return timerId;
+  });
+  t.mock.method(globalThis, 'clearTimeout', id => timers.delete(id));
+  function advance(until) {
+    while (timers.size) {
+      const [id, next] = [...timers].sort((a, b) => a[1].at - b[1].at)[0];
+      if (next.at > until) break;
+      now = next.at;
+      timers.delete(id);
+      next.fn();
+    }
+    now = until;
+  }
+  const moves = [];
+  const channel = {
+    readyState: 'open', bufferedAmount: 0,
+    send(data) {
+      assert.equal(this.bufferedAmount, 0, 'no extra move while the channel is busy');
+      const view = new DataView(data);
+      if (view.getUint8(0) === 1) moves.push({ at: now, x: view.getUint16(2, true) });
+      this.bufferedAmount = data.byteLength;
+      setTimeout(() => {
+        this.bufferedAmount = 0;
+        this.onbufferedamountlow();
+      }, drainMs);
+    },
+  };
+  const send = inputSender(channel);
+  const pointer = (action, x) => send({ type: 'pointer', action, button: 0, buttons: 1, x, y: .5 });
+  pointer('down', 0);
+  for (let i = 1; i <= 250; ++i) {
+    advance(10 + i * 4);
+    pointer('move', i / 250);
+  }
+  advance(1110);
+  send.cancelPending();
+  assert.equal(moves.at(-1).x, 65535);
+  for (let i = 1; i < moves.length; ++i) assert.ok(moves[i].x > moves[i - 1].x);
+  return moves.filter(m => m.at >= 510 && m.at < 1010).length;
+}
+
+test('a sustained 12 ms drain still delivers 50–60 drag updates per second', t => {
+  const count = simulateDrag(t, 12);
+  assert.ok(count >= 25 && count <= 30, 'moves in the last half-second: ' + count);
+});
+
+test('a very slow channel keeps drag backpressure and flushes the latest position', t => {
+  const count = simulateDrag(t, 40);
+  assert.ok(count >= 12 && count <= 13);
+});
+
+test('a fast channel still coalesces drag bursts at around 125 updates per second', t => {
+  const count = simulateDrag(t, 1);
+  assert.ok(count >= 62 && count <= 63);
+});

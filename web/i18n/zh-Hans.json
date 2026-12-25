@@ -96,7 +96,7 @@
   "panel.automaticCodec": "自动 ({codec})",
   "panel.relayFixAction": "复制 AI 排错指令",
   "panel.relayFixCopied": "已复制",
-  "panel.relayFixPrompt": "请阅读 https://github.com/kstost/cokactail/blob/main/SKILL.md，诊断为什么 {host} 上的 RCTailRemote 正通过 {path}{detail} 中继连接，并帮我切换为 P2P 直连。",
+  "panel.relayFixPrompt": "请阅读 https://github.com/rcazussie-arch/RCTailRemote/blob/main/SKILL.md，诊断为什么 {host} 上的 RCTailRemote 正通过 {path}{detail} 中继连接，并帮我切换为 P2P 直连。",
   "wol.section": "同局域网离线设备",
   "wol.offline": "离线",
   "wol.wake": "唤醒",

@@ -3,7 +3,7 @@ import CPasswordAuth
 import Foundation
 
 enum CokacRemoteCLI {
-    private static let notRunningMsg = "CokacRemote is not running. Run `cokacremote start` first."
+    private static let notRunningMsg = "RCTailRemote is not running. Run `cokacremote start` first."
 
     static func shouldHandle(_ args: [String]) -> Bool {
         guard args.count >= 2 else { return false }
@@ -72,12 +72,12 @@ enum CokacRemoteCLI {
     @inline(never)
     private static func printHelp() {
         puts("""
-        CokacRemote - Remote desktop over Tailscale
+        RCTailRemote - Remote desktop over Tailscale
 
         Usage:
-          cokacremote                         Open the CokacRemote desktop window
+          cokacremote                         Open the RCTailRemote desktop window
           cokacremote start [--headless]      Launch host in background and wait until ready
-          cokacremote stop                    Stop the running CokacRemote host
+          cokacremote stop                    Stop the running RCTailRemote host
           cokacremote status                  Show host status, URL, displays, and online peers
           cokacremote url                     Print this device's HTTPS remote desktop URL
           cokacremote update                  Check for updates and install if available
@@ -91,7 +91,7 @@ enum CokacRemoteCLI {
           cokacremote wake <peer|mac>         Send Wake-on-LAN packet to an offline peer or MAC
           cokacremote --help                  Show this help message
 
-        Troubleshooting & agent guide: https://github.com/kstost/cokactail/blob/main/SKILL.md
+        Troubleshooting & agent guide: https://github.com/rcazussie-arch/RCTailRemote/blob/main/SKILL.md
         """)
     }
 
@@ -127,7 +127,7 @@ enum CokacRemoteCLI {
         do {
             _ = try runOpen(["-g", "-a", appURL.path, "--args", "--headless"])
         } catch {
-            return fail("Could not launch CokacRemote: " + error.localizedDescription)
+            return fail("Could not launch RCTailRemote: " + error.localizedDescription)
         }
 
         var lastStatus: NSDictionary?
@@ -146,7 +146,7 @@ enum CokacRemoteCLI {
         if let lastStatus {
             return emitStatus(lastStatus, includePeers: false)
         }
-        return failC("Timed out waiting for CokacRemote host on 127.0.0.1:17581.")
+        return failC("Timed out waiting for RCTailRemote host on 127.0.0.1:17581.")
     }
 
     @inline(never)
@@ -157,7 +157,7 @@ enum CokacRemoteCLI {
         for app in running where app.processIdentifier != myPID {
             if app.terminate() { stopped += 1 }
         }
-        puts(stopped > 0 ? "Stopped CokacRemote." : "CokacRemote is not running.")
+        puts(stopped > 0 ? "Stopped RCTailRemote." : "RCTailRemote is not running.")
         return 0
     }
 
@@ -178,7 +178,7 @@ enum CokacRemoteCLI {
         guard let status = fetchStatus() else {
             fputs("Status:   Not running\n", stderr)
             emitPeers(stream: stderr)
-            fputs("\nAction required:\n  - CokacRemote is not running. Run `cokacremote start`.\n", stderr)
+            fputs("\nAction required:\n  - RCTailRemote is not running. Run `cokacremote start`.\n", stderr)
             return 1
         }
         return emitStatus(status, includePeers: true)
@@ -468,10 +468,10 @@ enum CokacRemoteCLI {
 
         var actions: [String] = []
         if !screenRecording {
-            actions.append("Enable Screen Recording for CokacRemote in System Settings -> Privacy & Security -> Screen Recording.")
+            actions.append("Enable Screen Recording for RCTailRemote in System Settings -> Privacy & Security -> Screen Recording.")
         }
         if !accessibility {
-            actions.append("Enable Accessibility for CokacRemote in System Settings -> Privacy & Security -> Accessibility.")
+            actions.append("Enable Accessibility for RCTailRemote in System Settings -> Privacy & Security -> Accessibility.")
         }
         let tailscaleReady = url?.isEmpty == false && networkError == nil
         let directReady = directEnabled && boolVal(direct, "listening") && !directURLs.isEmpty && direct?["error"] == nil
@@ -558,7 +558,7 @@ enum CokacRemoteCLI {
         if !actions.isEmpty { printSectionC("\nAction required:", actions) }
         if !hints.isEmpty { printSectionC("\nHints:", hints) }
         if !actions.isEmpty || !hints.isEmpty {
-            puts("\nHelp:     https://github.com/kstost/cokactail/blob/main/SKILL.md")
+            puts("\nHelp:     https://github.com/rcazussie-arch/RCTailRemote/blob/main/SKILL.md")
         }
         return 0
     }
@@ -725,14 +725,14 @@ enum CokacRemoteCLI {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         let sem = DispatchSemaphore(value: 0)
-        var result: LocalRequestResult = .transportError("Could not reach local CokacRemote host.")
+        var result: LocalRequestResult = .transportError("Could not reach local RCTailRemote host.")
         URLSession.shared.dataTask(with: req) { data, response, error in
             if let http = response as? HTTPURLResponse {
                 result = .response(http.statusCode, data)
             } else if let urlErr = error as? URLError, urlErr.code == .cannotConnectToHost {
                 result = .notRunning
             } else {
-                result = .transportError(error?.localizedDescription ?? "Could not reach local CokacRemote host.")
+                result = .transportError(error?.localizedDescription ?? "Could not reach local RCTailRemote host.")
             }
             sem.signal()
         }.resume()

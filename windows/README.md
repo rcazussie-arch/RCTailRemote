@@ -1,11 +1,20 @@
-# Windows Host (`CokacRemote` x64)
+# RCTailRemote for Windows x64
 
 Ultra-lightweight native Win32/Direct2D/DXGI/Media Foundation/WASAPI remote desktop host for Windows 10/11 x64 over Tailscale HTTPS (`7443`) with mandatory Argon2id password authentication, Tailscale interface socket isolation, and append-only audit logging.
 
+## Host and remote
+
+- **Host · Share this PC** (`호스트 · 이 PC 공유`) shows this PC's link and QR code. Open the link on another device to control this PC.
+- **Remote · Control another computer** (`리모트 · 다른 컴퓨터 제어`) lists other computers. Choose **Connect** or open the other computer's HTTPS link in a browser. Use that computer's remote password.
+
+Both devices need Tailscale on the same tailnet. Only the host needs RCTailRemote. To reverse direction, set up the other computer as a host too. [Connection guide in Korean and English](../macos/Packaging/Connection-Guide.txt)
+
 ## Install & Run
 
-- **Installer**: Run `CokacRemote-1.4.10-windows-x64-setup.exe` (single-file self-extracting setup).
-- **Portable**: Extract `CokacRemote-1.4.10-windows-x64.zip` and run `CokacRemote.exe` in your signed-in Windows desktop session.
+Existing settings, service, installation directory and executable retain their CokacRemote identifiers. Packages with `-local-test` in their name are self-signed test builds.
+
+- **Installer**: Run `RCTailRemote-<version>-windows-x64-setup.exe` (single-file self-extracting setup).
+- **Portable**: Extract `RCTailRemote-<version>-windows-x64.zip` and run `CokacRemote.exe` in your signed-in Windows desktop session.
 - **Password (required)**: Set a remote password via the hub window footer (`Set password` / `비밀번호 설정`) or `cokacremote password` before connecting remotely.
 - **Remote Unlock (optional)**: Runs as a normal logged-in user app by default. Enable the opt-in **Remote unlock** checkbox in the panel if you need remote access to UAC prompts and the Windows Lock Screen (`Ctrl+Alt+Del` / `SendSAS`).
 
@@ -18,7 +27,7 @@ cokacremote status                  # Show URL, displays, active sessions, peers
 cokacremote url                     # Print Tailscale HTTPS URL
 cokacremote password                # Set or change remote password (Argon2id)
 cokacremote log [N]                 # Print latest N access log entries (default 50)
-cokacremote open                    # Open or focus the Win32 CokacRemote panel
+cokacremote open                    # Open or focus the Win32 RCTailRemote panel
 cokacremote connect <peer|url> [--clean]
                                     # Open peer in Chromium/Edge --app viewer (--clean disables extensions)
 cokacremote ime-capslock [on|off|status]

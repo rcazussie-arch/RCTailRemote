@@ -14,11 +14,14 @@ import sys
 def extract(text: str, version: str) -> str:
     ver = version.lstrip("v")
     # The "## v..." sections further down are those of upstream TailRemote.
-    name = f"## CokacRemote {ver}"
-    pattern = re.compile(rf"^{re.escape(name)}(?:[ \t]+\([^)\n]+\))?[ \t]*$", re.MULTILINE)
-    match = pattern.search(text)
-    if not match:
-        raise ValueError(f"Section '{name}' not found in CHANGELOG.md")
+    for product in ("RCTailRemote", "CokacRemote"):
+        name = f"## {product} {ver}"
+        pattern = re.compile(rf"^{re.escape(name)}(?:[ \t]+\([^)\n]+\))?[ \t]*$", re.MULTILINE)
+        match = pattern.search(text)
+        if match:
+            break
+    else:
+        raise ValueError(f"Section for version '{ver}' not found in CHANGELOG.md")
 
     start = match.end()
     next_heading = re.search(r"^## ", text[start:], re.MULTILINE)

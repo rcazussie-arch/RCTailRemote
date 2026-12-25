@@ -39,7 +39,7 @@ mkdir -p "$dist"
 ../tailrtc/scripts/build_mbedtls_min.sh
 COKACREMOTE_UI_TEST=0 ./build.sh
 app="$PWD/.build/CokacRemote.app"
-base="CokacRemote-${version}-${arch}"
+base="RCTailRemote-${version}-${arch}"
 zip_path="$dist/${base}.zip"
 tar_xz_path="$dist/${base}.tar.xz"
 dmg_path="$dist/${base}.dmg"
@@ -78,9 +78,10 @@ rm -f "$zip_path" "$tar_xz_path" "$dmg_path"
 rm -rf "$staging"
 mkdir -p "$staging"
 cp -R "$app" "$staging/CokacRemote.app"
+cp Packaging/Connection-Guide.txt "$staging/Connection-Guide.txt"
 ln -s /Applications "$staging/Applications"
 
-hdiutil create -volname "CokacRemote" -srcfolder "$staging" -fs HFS+ -fsargs "-c c=64,a=16,e=16" -layout NONE -ov -format ULMO "$dmg_path" >/dev/null
+hdiutil create -volname "RCTailRemote" -srcfolder "$staging" -fs HFS+ -fsargs "-c c=64,a=16,e=16" -layout NONE -ov -format ULMO "$dmg_path" >/dev/null
 rm -rf "$staging"
 
 codesign --force --sign "$SIGN_IDENTITY" --timestamp "$dmg_path"

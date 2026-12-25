@@ -59,7 +59,8 @@ cd "$(dirname "$0")/.."
 PLIST=macos/Packaging/Info.plist
 DIST=macos/dist
 TAG_PREFIX=cokacremote-v
-REPO_URL=https://github.com/kstost/cokactail
+REPO=rcazussie-arch/RCTailRemote
+REPO_URL="https://github.com/$REPO"
 
 fail() { echo "error: $*" >&2; exit 1; }
 
@@ -92,7 +93,9 @@ COMMIT="$(git rev-parse HEAD)"
 ARCH="${ARCH:-$(uname -m)}"
 CHANGES="$(python3 scripts/extract-changelog.py "$VERSION")" || fail "describe $VERSION in CHANGELOG.md first"
 
-git fetch --quiet --tags origin 2>/dev/null || echo "note: could not fetch tags from origin; checking local tags only"
+remote=origin
+if git remote get-url rctailremote >/dev/null 2>&1; then remote=rctailremote; fi
+git fetch --quiet --tags "$remote" 2>/dev/null || echo "note: could not fetch tags from $remote; checking local tags only"
 RELEASED="$(git tag --list "$TAG_PREFIX*" | sed "s/^$TAG_PREFIX//" | sort -V | tail -n 1)"
 TAG_EXISTS=0
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then TAG_EXISTS=1; fi
@@ -127,8 +130,8 @@ ARCH="$ARCH" SIGN_IDENTITY="$SIGN_IDENTITY" NOTARY_PROFILE="$NOTARY_PROFILE" APP
 
 # ---- 5. Check what was built ----
 APP=macos/.build/CokacRemote.app
-DMG="$DIST/CokacRemote-$VERSION-$ARCH.dmg"
-ZIP="$DIST/CokacRemote-$VERSION-$ARCH.zip"
+DMG="$DIST/RCTailRemote-$VERSION-$ARCH.dmg"
+ZIP="$DIST/RCTailRemote-$VERSION-$ARCH.zip"
 [[ -f "$DMG" ]] || fail "the DMG was not created: $DMG"
 
 BUILT_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
@@ -156,17 +159,17 @@ mv -f "$SUMS.tmp" "$SUMS"
 
 NOTES="$DIST/RELEASE_NOTES-$VERSION.md"
 cat > "$NOTES" <<NOTES_EOF
-# CokacRemote $VERSION
+# RCTailRemote $VERSION
 
-A password-protected remote desktop host for macOS, used over Tailscale. CokacRemote is a
-modified version of [TailRemote](https://github.com/LewisOrton/tailremote) by Lewis Orton
-(AGPL-3.0). It is not the official TailRemote.
+RCTailRemote builds on [TailRemote](https://github.com/LewisOrton/tailremote) by
+Lewis Orton and contributors via [CokacRemote](https://github.com/kstost/cokactail)
+(AGPL-3.0).
 
 $CHANGES
 
 ## Install
 
-1. Open \`$(basename "$DMG")\` and drag CokacRemote to Applications.
+1. Open \`$(basename "$DMG")\` and drag the app (\`CokacRemote.app\`) to Applications.
 2. Start it, grant Screen Recording and Accessibility when asked, and set the remote
    password in the footer of the hub window. Remote access is refused until one is set.
 3. On another device signed in to the same Tailscale network, open the address shown in
@@ -177,7 +180,8 @@ with a Developer ID certificate and notarized by Apple.
 
 ## Platform support
 
-CokacRemote is a macOS host only. Windows and Linux are not supported.
+This package is for a Mac host. To control a Windows PC from a Mac, install
+RCTailRemote for Windows on the PC and open the PC's HTTPS link in a Mac browser.
 
 ## Checksums (SHA-256)
 
@@ -202,8 +206,8 @@ elif [[ "$TAG_EXISTS" == "1" ]]; then
   echo "Tag $TAG already exists on this commit."
 else
   git var GIT_COMMITTER_IDENT >/dev/null 2>&1 ||
-    fail "git does not know who you are. Set user.name and user.email, then run: git tag -a $TAG -m \"CokacRemote $VERSION\""
-  git tag -a "$TAG" -m "CokacRemote $VERSION"
+    fail "git does not know who you are. Set user.name and user.email, then run: git tag -a $TAG -m \"RCTailRemote $VERSION\""
+  git tag -a "$TAG" -m "RCTailRemote $VERSION"
   echo "Tagged ${COMMIT:0:7} as $TAG"
 fi
 
@@ -213,12 +217,12 @@ for asset in "${ASSETS[@]}" "$SUMS" "$NOTES"; do
   printf '  %s (%s bytes)\n' "$asset" "$(stat -f %z "$asset")"
 done
 echo
-TITLE="CokacRemote $VERSION"
+TITLE="RCTailRemote $VERSION"
 FILES="$(printf ' "%s"' "${ASSETS[@]}" "$SUMS")"
 echo "Nothing has been pushed or published. Next, from this folder:"
 echo
 echo "1. Push the commit and the tag:"
-echo "     git push origin HEAD $TAG"
+echo "     git push $remote HEAD $TAG"
 echo
 echo "2. Open the page for the new release:"
 echo "     open \"$REPO_URL/releases/new?tag=$TAG\""
@@ -235,5 +239,5 @@ echo "     open -R$FILES"
 if command -v gh >/dev/null 2>&1; then
   echo
   echo "Or, instead of steps 2 to 5:"
-  echo "     gh release create $TAG --repo kstost/cokactail --title \"$TITLE\" --notes-file \"$NOTES\"$FILES"
+  echo "     gh release create $TAG --repo $REPO --title \"$TITLE\" --notes-file \"$NOTES\"$FILES"
 fi

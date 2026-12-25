@@ -347,7 +347,7 @@ actor HostHTTPServer {
         if !local && !remoteAvailable {
             if request.path.hasPrefix("/api/") && request.method != "GET",
                !originMatches(headers["origin"], expected: origin) {
-                return .error("Open this action from CokacRemote.", status: 403)
+                return .error("Open this action from RCTailRemote.", status: 403)
             }
             return .error(
                 TSAccess.AccessError.reconnecting.errorDescription ?? "Tailscale is reconnecting...",
@@ -360,7 +360,7 @@ actor HostHTTPServer {
             .trimmingCharacters(in: .whitespaces)
         if request.path.hasPrefix("/api/"), request.method != "GET",
            !originMatches(headers["origin"], expected: origin) {
-            return .error("Open this action from CokacRemote.", status: 403)
+            return .error("Open this action from RCTailRemote.", status: 403)
         }
         if request.path == "/api/password" {
             guard local, request.method == "POST" else { return .error("Local settings required.", status: 403) }
@@ -500,7 +500,7 @@ actor HostHTTPServer {
         // Handle POST /api/auth before checking cookie.
         if request.path == "/api/auth" && request.method == "POST" {
             guard originMatches(headers["origin"], expected: origin) else {
-                return .error("Open this action from CokacRemote.", status: 403)
+                return .error("Open this action from RCTailRemote.", status: 403)
             }
             return await handleDirectAuth(request, peerIP: peerIP)
         }
@@ -814,7 +814,7 @@ actor HostHTTPServer {
     private func response(to request: HTTPRequest, local: Bool, direct: Bool, origin: String, clientIP: String?, hostHeader: String?, inlineStatus: Bool = true, grant: RemoteGrant? = nil) async -> HostResponse {
         if request.path == "/api/files/upload" && request.method == "POST" {
             guard originMatches(request.headers["origin"], expected: origin) else {
-                return .error("Open this action from CokacRemote.", status: 403)
+                return .error("Open this action from RCTailRemote.", status: 403)
             }
             return await handleFileUpload(request)
         }
@@ -823,7 +823,7 @@ actor HostHTTPServer {
         }
         if request.path.hasPrefix("/api/") {
             if request.method != "GET" && !originMatches(request.headers["origin"], expected: origin) {
-                return .error("Open this action from CokacRemote.", status: 403)
+                return .error("Open this action from RCTailRemote.", status: 403)
             }
             // JSON can encode each clipboard byte as a six-byte Unicode escape.
             let maxBytes = request.path == "/api/clipboard" ? (12 * 1024 * 1024 + 4096) : (512 * 1024)

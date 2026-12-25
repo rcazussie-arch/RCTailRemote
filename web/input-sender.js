@@ -42,7 +42,8 @@ export function inputSender(channel, mouseChannel) {
   let settleSchedule = null;
   const MOVE_BASE_INTERVAL_MS = 1.95;
   const MOVE_MAX_INTERVAL_MS = 8.0;
-  const DRAG_STORM_INTERVAL_MS = 14.0;
+  // Pace the fastest drag bursts at 125 Hz when the channel drains quickly.
+  const DRAG_STORM_INTERVAL_MS = 8.0;
   const DRAG_MAX_INTERVAL_MS = 32.0;
   const JUMP_BYPASS_U16 = 1000;
   const WHEEL_MIN_INTERVAL_MS = 8;
@@ -225,10 +226,15 @@ export function inputSender(channel, mouseChannel) {
     }
     return (target.bufferedAmount || 0) === 0;
   }
-  function moveIntervalMs(isReliable) {
+  function moveIntervalMs(isReliable, dragging) {
     if (isReliable) {
       const drain = Math.max(drainEmaMs, relDrainEmaMs);
-      const bp = drain <= 0.6 ? MOVE_BASE_INTERVAL_MS : Math.min(DRAG_MAX_INTERVAL_MS, Math.max(MOVE_BASE_INTERVAL_MS, drain * 5.0));
+      // A busy channel already blocks moves in canSendMove. Once it drains,
+      // avoid waiting five drain periods for the next drag position.
+      const limit = dragging
+        ? Math.min(DRAG_MAX_INTERVAL_MS, Math.max(1000 / 60, drain * 1.5))
+        : DRAG_MAX_INTERVAL_MS;
+      const bp = drain <= 0.6 ? MOVE_BASE_INTERVAL_MS : Math.min(limit, Math.max(MOVE_BASE_INTERVAL_MS, drain * 5));
       if (dragArrivalEmaMs >= 5.5) return bp;
       const stormT = Math.min(1, (5.5 - dragArrivalEmaMs) / 1.5);
       const storm = MOVE_BASE_INTERVAL_MS + stormT * (DRAG_STORM_INTERVAL_MS - MOVE_BASE_INTERVAL_MS);
@@ -251,7 +257,7 @@ export function inputSender(channel, mouseChannel) {
     const isReliable = target !== mouseChannel;
     const now = performance.now();
     const elapsed = now - (isReliable ? lastDragMoveTime : lastMoveTime);
-    const interval = moveIntervalMs(isReliable);
+    const interval = moveIntervalMs(isReliable, Boolean(pendingMove.buttons));
     if (!force && elapsed + 0.05 < interval && (isReliable || !isLargeJump(pendingMove))) {
       if (!movePaceTimer) {
         movePaceTimer = setTimeout(() => {

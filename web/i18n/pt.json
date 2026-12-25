@@ -96,7 +96,7 @@
   "panel.automaticCodec": "Automático ({codec})",
   "panel.relayFixAction": "Copiar prompt de diagnóstico IA",
   "panel.relayFixCopied": "Copiado",
-  "panel.relayFixPrompt": "Leia https://github.com/kstost/cokactail/blob/main/SKILL.md e diagnostique por que o RCTailRemote em {host} está usando relay via {path}{detail}, depois me ajude a mudar para uma conexão P2P direta.",
+  "panel.relayFixPrompt": "Leia https://github.com/rcazussie-arch/RCTailRemote/blob/main/SKILL.md e diagnostique por que o RCTailRemote em {host} está usando relay via {path}{detail}, depois me ajude a mudar para uma conexão P2P direta.",
   "wol.section": "Dispositivos offline nesta LAN",
   "wol.offline": "Offline",
   "wol.wake": "Acordar",

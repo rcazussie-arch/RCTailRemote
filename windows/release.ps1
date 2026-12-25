@@ -160,6 +160,15 @@ try {
     Copy-Item -LiteralPath (Join-Path $out 'Web') -Destination (Join-Path $bundle 'Web') -Recurse -Force
     $stagedIcon180 = Join-Path $bundle 'Web\icon-180.png'
     if (Test-Path -LiteralPath $stagedIcon180) { Remove-Item -LiteralPath $stagedIcon180 -Force }
+    # AGPL-3.0 section 13: link remote users to the exact source of this build (macOS: scripts/set-source-link.py).
+    $sourcePage = Join-Path $bundle 'Web\index.html'
+    $sourceCommit = (& git -C $root rev-parse HEAD) -join ''
+    if ($LASTEXITCODE -ne 0 -or $sourceCommit -notmatch '^[0-9a-f]{40}$') { throw 'Release packages must be built from a git checkout so their source link names a commit.' }
+    if (& git -C $root status --porcelain) { Write-Warning 'Uncommitted changes are not in the linked commit; do not distribute this build.' }
+    $sourceHtml = [IO.File]::ReadAllText($sourcePage)
+    $sourceLink = [regex]'(class="sourceLink" href="https://github\.com/[\w.-]+/[\w.-]+)"'
+    if ($sourceLink.Matches($sourceHtml).Count -ne 1) { throw "Expected one source link in $sourcePage" }
+    [IO.File]::WriteAllText($sourcePage, $sourceLink.Replace($sourceHtml, ('$1/tree/' + $sourceCommit + '"')), (New-Object Text.UTF8Encoding $false))
     $minifyScript = Join-Path $root 'scripts\minify-web.py'
     $pythonExe = $null
     $pythonArgs = @()
@@ -202,6 +211,7 @@ try {
         $src=Join-Path $root $doc
         if(Test-Path -LiteralPath $src){ Copy-Item -LiteralPath $src -Destination $bundle -Force }
     }
+    Copy-Item -LiteralPath (Join-Path $root 'macos\Packaging\Connection-Guide.txt') -Destination $bundle -Force
     $zipPath=Join-Path (Resolve-Path $OutputDir).Path "RCTailRemote-$Version-windows-$Architecture$suffix.zip"
     if(Test-Path -LiteralPath $zipPath){ Remove-Item -LiteralPath $zipPath -Force }
     if ($pythonExe) {

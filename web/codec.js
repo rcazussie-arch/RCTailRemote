@@ -311,55 +311,117 @@ export async function setViewerOffer(pc, display, fps, codec, preferHdr = false)
   return { hevcLevel: preferHdr ? (verifiedMain10Level ?? verifiedMainLevel) : verifiedMainLevel };
 }
 
+export function videoBufferMs(current, previous, delayKey = 'jitterBufferDelay') {
+  if (!current || !previous || current.id !== previous.id) return null;
+  const frames = current.jitterBufferEmittedCount - previous.jitterBufferEmittedCount;
+  const delay = current[delayKey] - previous[delayKey];
+  return Number.isFinite(frames) && frames > 0 && Number.isFinite(delay) && delay >= 0
+    ? delay * 1000 / frames
+    : null;
+}
+
 export function createJitterBufferController(pc, isActive) {
   let videoReceiver = null;
-  let targetMs = null;
+  let targetMs;
   let timer = null;
+  let previous = null;
+  let cleanIntervals = 0;
+  let spareIntervals = 0;
+  let lastPair = null;
+  let lastBase = null;
+  const resetSamples = () => {
+    previous = null;
+    cleanIntervals = 0;
+    spareIntervals = 0;
+    lastPair = null;
+    lastBase = null;
+  };
+  let generation = 0;
   const apply = (ms) => {
     if (!videoReceiver || targetMs === ms) return;
+    // Some browsers expose both controls but implement only one setter.
+    try {
+      if ('playoutDelayHint' in videoReceiver) videoReceiver.playoutDelayHint = ms === null ? null : ms / 1000;
+    } catch {}
+    try {
+      if ('jitterBufferTarget' in videoReceiver) videoReceiver.jitterBufferTarget = ms;
+    } catch {}
     targetMs = ms;
-    if ('playoutDelayHint' in videoReceiver) videoReceiver.playoutDelayHint = ms === null ? null : ms / 1000;
-    if ('jitterBufferTarget' in videoReceiver) videoReceiver.jitterBufferTarget = ms;
   };
   const stop = () => {
-    if (timer) {
-      clearTimeout(timer);
-      timer = null;
-    }
+    ++generation;
+    clearTimeout(timer);
+    timer = null;
+    resetSamples();
+    if (targetMs !== undefined) apply(null);
   };
-  const probe = async () => {
-    if (!isActive() || !videoReceiver || pc.connectionState !== 'connected') return;
+  const probe = async (run) => {
+    if (!videoReceiver) return;
+    const receiver = videoReceiver;
     try {
       const report = await pc.getStats();
-      if (!isActive()) return;
-      let pair = null;
+      if (run !== generation || !isActive() || receiver !== videoReceiver || pc.connectionState !== 'connected') return;
+      let video = null, pair = null;
       for (const r of report.values()) {
-        if (r.type === 'candidate-pair' && (r.selected || (r.nominated && r.state === 'succeeded'))) {
-          pair = r;
-          break;
-        }
+        if (r.type === 'inbound-rtp' && (r.kind === 'video' || r.mediaType === 'video')) video = r;
+        if (r.type === 'candidate-pair' && (r.selected || (r.nominated && r.state === 'succeeded'))) pair = r;
       }
-      const rttMs = Number.isFinite(pair?.currentRoundTripTime) ? pair.currentRoundTripTime * 1000 : null;
-      if (rttMs !== null) {
-        if (rttMs >= 80) apply(50);
-        else if (rttMs >= 20) apply(30);
-        else if (rttMs < 3) apply(0);
-        else if (rttMs < 15) apply(null);
+      const selected = report.get(video?.transportId)?.selectedCandidatePairId;
+      const activePair = selected == null ? pair : report.get(selected);
+      const pairId = activePair?.id ?? selected;
+      const rtt = activePair?.currentRoundTripTime;
+      const rttMs = Number.isFinite(rtt) && rtt >= 0 ? rtt * 1000 : null;
+      // RTT alone cannot distinguish propagation delay from an unstable stream.
+      const clean = previous && video && previous.id === video.id && rttMs !== null &&
+        pairId === lastPair && video.freezeCount === previous.freezeCount &&
+        video.packetsReceived > previous.packetsReceived &&
+        Number.isFinite(video.packetsLost) && video.packetsLost === previous.packetsLost &&
+        video.framesDropped === previous.framesDropped &&
+        Number.isFinite(video.jitter) && video.jitter >= 0 && video.jitter <= .004;
+      cleanIntervals = clean ? cleanIntervals + 1 : 0;
+      const base = rttMs === null ? null : rttMs < 15 ? 0 : rttMs < 80 ? 8 : 15;
+      const reduced = base === 15 ? 8 : 4;
+      // Wait for sustained motion and a measured buffer above the browser's
+      // minimum. Once reduced, a falling delay is success, not a reason to undo it.
+      const canReduce = cleanIntervals >= 3 && pairId != null && base > 0 && base === lastBase &&
+        video.jitter <= .002 && Number.isFinite(video.framesDropped) &&
+        video.jitterBufferEmittedCount - previous.jitterBufferEmittedCount >= 8;
+      const minimum = canReduce ? videoBufferMs(video, previous, 'jitterBufferMinimumDelay') : null;
+      const actual = canReduce ? videoBufferMs(video, previous) : null;
+      const spare = minimum !== null && minimum <= reduced && actual !== null &&
+        (spareIntervals >= 3 || actual >= reduced + 2);
+      spareIntervals = spare ? Math.min(3, spareIntervals + 1) : 0;
+      previous = video;
+      lastPair = pairId;
+      lastBase = base;
+      if (cleanIntervals >= 2) {
+        apply(spareIntervals >= 3 ? reduced : base);
+      } else {
+        // Even a sub-3 ms path can have loss or receiver-side drops.
+        apply(rttMs === null ? null : rttMs >= 80 ? 50 : rttMs >= 20 ? 30 : null);
       }
-    } catch {}
+    } catch {
+      if (run !== generation || !isActive() || receiver !== videoReceiver) return;
+      resetSamples();
+      apply(null);
+    }
   };
-  const schedule = (delayMs, step = 0) => {
-    stop();
-    if (!isActive() || pc.connectionState !== 'connected') return;
+  const schedule = (run, delayMs) => {
+    if (run !== generation || !isActive() || pc.connectionState !== 'connected') return;
     timer = setTimeout(async () => {
       timer = null;
-      await probe();
-      schedule(step === 0 ? 400 : (step === 1 ? 900 : 5000), step + 1);
+      await probe(run);
+      schedule(run, delayMs === 200 ? 400 : 1000);
     }, delayMs);
   };
   return {
-    setReceiver(receiver) { videoReceiver = receiver || null; },
-    start() { schedule(200, 0); },
+    setReceiver(receiver) {
+      if (videoReceiver === receiver) return;
+      videoReceiver = receiver || null;
+      targetMs = undefined;
+      resetSamples();
+    },
+    start() { stop(); schedule(generation, 200); },
     stop,
   };
 }

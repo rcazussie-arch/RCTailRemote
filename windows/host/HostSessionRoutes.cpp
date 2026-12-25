@@ -106,7 +106,7 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
     srv.Get("/api/control-state", control);
     srv.Post("/api/control-state", control);
     srv.Post("/api/offer", [&, isDirect, ownerOf](const Req& r, Res& res){
-        if (!isDirect && !test && local(r)) return replyError(res, "Open CokacRemote from another tailnet device", 403);
+        if (!isDirect && !test && local(r)) return replyError(res, "Open RCTailRemote from another tailnet device", 403);
         if (!test) wakeDisplay();
         auto offerDoc = parseBody(r.body);
         if (!offerDoc) return replyError(res, "Invalid JSON body", 400);
@@ -376,6 +376,7 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
         std::lock_guard lock(s.mutex);
         auto doc = MutJsonDoc::object();
         doc.root().set("encoderImplementation", s.backend)
+                  .set("encoderName", s.encoderName)
                   .set("powerEfficientEncoder", !s.backend.empty() && s.backend != "h264_mf_software")
                   .set("framesEncoded", s.frames)
                   .set("frameWidth", s.width)

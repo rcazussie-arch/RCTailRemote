@@ -437,7 +437,7 @@ final class HostController {
             }
         }
         guard !isSameDeviceRequest(req) else {
-            throw PlatformError("This is your own Mac. Choose another desktop from the CokacRemote menu.", status: 409)
+            throw PlatformError("This is your own Mac. Choose another desktop from the RCTailRemote menu.", status: 409)
         }
         do {
             let parsed = try parseOffer(req)

@@ -722,8 +722,51 @@ static void test_playout_delay_rtt_wire_extension(void)
     free(cap);
 }
 
+static void test_annexb_boundaries(void)
+{
+    /* Mixed prefixes, an empty NAL, escaped data and a prefix at the end. */
+    const uint8_t annex[] = {
+        0x99, 0,0,1, 0,0,0,1, 0x41,1, 0,0,3,1, 0x57,
+        0,0,1, 0x42,1,0xAA, 0,0,0,0,1, 0x44,1, 0,0,1
+    };
+    const uint8_t avcc[] = {
+        0,0,0,7, 0x41,1, 0,0,3,1, 0x57,
+        0,0,0,4, 0x42,1,0xAA,0, 0,0,0,2, 0x44,1
+    };
+    cap_ctx_t *cap = (cap_ctx_t *)calloc(1, sizeof(*cap));
+    CHECK(cap != NULL);
+    tailrtc_slab_init(&cap->slab);
+    for (int hevc = 0; hevc <= 1; ++hevc) {
+        cap->count = 0;
+        for (int prefixed = 0; prefixed <= 1; ++prefixed) {
+            tailrtc_rtp_sender_t sender;
+            tailrtc_rtp_sender_init(&sender, 123u, 104u, 1180u);
+            tailrtc_video_frame_t f = {0};
+            f.codec = hevc ? TAILRTC_CODEC_H265 : TAILRTC_CODEC_H264;
+            f.data = prefixed ? avcc : annex;
+            f.len = prefixed ? sizeof(avcc) : sizeof(annex);
+            f.is_avcc = prefixed;
+            CHECK(tailrtc_video_frame_packet_count(&sender, &f) == 3u);
+            int n = hevc
+                ? tailrtc_h265_packetize_frame(&sender, f.data, f.len, prefixed, 123, 0,
+                      NULL, 0, NULL, 0, NULL, 0, test_acquire, test_commit, cap)
+                : tailrtc_h264_packetize_frame(&sender, f.data, f.len, prefixed, 123, 0,
+                      NULL, 0, NULL, 0, test_acquire, test_commit, cap);
+            CHECK(n == 3);
+        }
+        CHECK(cap->count == 6);
+        for (int i = 0; i < 3; ++i) {
+            CHECK(cap->lens[i] == cap->lens[i+3]);
+            CHECK(memcmp(cap->pkts[i], cap->pkts[i+3], cap->lens[i]) == 0);
+            CHECK(((cap->pkts[i][1] & 0x80) != 0) == (i == 2));
+        }
+    }
+    free(cap);
+}
+
 int main(void)
 {
+    test_annexb_boundaries();
     test_h264_and_h265_packetization();
     test_exact_packet_count_and_atomic_admission();
     test_oversized_frame_triggers_bitrate_stepdown();

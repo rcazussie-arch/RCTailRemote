@@ -4,7 +4,20 @@ A peer-to-peer remote desktop host for **macOS** and **Windows (x64)**. You open
 
 **Original project: [TailRemote](https://github.com/LewisOrton/tailremote)** by Lewis Orton and the TailRemote contributors. RCTailRemote builds on the [CokacRemote fork](https://github.com/kstost/cokactail) of TailRemote v2.3.1. This independent fork retains the original AGPL-3.0 license, copyright notices and commit history. See [NOTICE.md](NOTICE.md) for attribution and [CHANGELOG.md](CHANGELOG.md) for earlier releases.
 
-The Windows app and web viewer use the RCTailRemote name. For upgrades, the Windows executable, service, command, and settings keep their CokacRemote identifiers. The native macOS build retains its previous name.
+On Mac, only the name has changed from CokacRemote to RCTailRemote. Existing settings, the `cokacremote` command, the Windows service and the on-disk names `CokacRemote.app` and `CokacRemote.exe` stay the same.
+
+## Which computer needs the app?
+
+Install RCTailRemote on the **host**, the computer whose screen you want to control. On the **remote**, the device in your hands, use a browser. Connect both devices to the same Tailscale network.
+
+| Remote (your browser) | Host (install RCTailRemote here) |
+| --- | --- |
+| MacBook | Windows PC |
+| Windows PC | Mac mini |
+| Windows PC | Another Windows PC |
+| Mac | Another Mac |
+
+For access in both directions, set up each computer as a host. Always use the destination's HTTPS address and remote password. [한국어 연결 안내 / Connection guide](macos/Packaging/Connection-Guide.txt)
 
 ## What this fork changes
 
@@ -43,8 +56,8 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for signing and tests.
 ## Use
 
 1. Install [Tailscale](https://tailscale.com) on the host and on the device you will connect from, signed in to the same tailnet.
-2. Start RCTailRemote on Windows or CokacRemote on macOS and set the remote password: use the control in the footer of the hub window, or run `cokacremote password`.
-3. Open the address shown in the hub window (`https://<host>.<tailnet>.ts.net:7443`) in a browser on the other device and enter the password.
+2. On the host, start RCTailRemote and set a remote password in the window footer or with `cokacremote password`. On a Mac host, grant Screen Recording and Accessibility.
+3. Open the address shown in the hub window (`https://<host>.<tailnet>.ts.net:7443`) in a browser on the other device and enter the password. If the Windows app is already running on this device, you can also choose the host under **Remote · Control another computer**.
 
 ```sh
 cokacremote start                  # Start the host and print its address

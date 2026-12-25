@@ -447,10 +447,23 @@ typedef struct nal_cursor_s {
     int is_avcc;
 } nal_cursor_t;
 
+/* Locate the 01 byte ending a three- or four-byte Annex B start code.
+ * The next possible prefix starts after each rejected 01. */
+static size_t annexb_one(const uint8_t *buf, size_t len, size_t from)
+{
+    while (len - from >= 3u) {
+        const uint8_t *one = memchr(buf + from + 2u, 1, len - from - 2u);
+        if (!one) break;
+        if (one[-2] == 0 && one[-1] == 0) return (size_t)(one - buf);
+        from = (size_t)(one - buf) + 1u;
+    }
+    return len;
+}
+
 static int next_nal(nal_cursor_t *cur, nal_slice_t *out)
 {
     if (cur->is_avcc) {
-        if (cur->off + 4u > cur->len) {
+        if (cur->len - cur->off < 4u) {
             return 0;
         }
         uint32_t nlen = rd_be32(cur->buf + cur->off);
@@ -465,41 +478,86 @@ static int next_nal(nal_cursor_t *cur, nal_slice_t *out)
         return 1;
     }
 
-    /* Annex B: scan for 00 00 00 01 or 00 00 01 start codes */
     const uint8_t *buf = cur->buf;
     size_t len = cur->len;
-    size_t i = cur->off;
-
-    while (i + 3u <= len) {
-        size_t sc_len = 0;
-        if (i + 4u <= len && buf[i] == 0 && buf[i + 1] == 0 && buf[i + 2] == 0 && buf[i + 3] == 1) {
-            sc_len = 4;
-        } else if (buf[i] == 0 && buf[i + 1] == 0 && buf[i + 2] == 1) {
-            sc_len = 3;
-        } else {
-            i++;
-            continue;
+    size_t one = annexb_one(buf, len, cur->off);
+    while (one < len) {
+        size_t start = one + 1u;
+        one = annexb_one(buf, len, start);
+        size_t end = len;
+        if (one < len) {
+            end = one - 2u;
+            /* Prefer a four-byte prefix without consuming the preceding prefix. */
+            if (end > start && buf[end - 1u] == 0) --end;
         }
-        size_t nal_start = i + sc_len;
-        size_t j = nal_start;
-        while (j + 3u <= len) {
-            if ((j + 4u <= len && buf[j] == 0 && buf[j + 1] == 0 && buf[j + 2] == 0 && buf[j + 3] == 1) ||
-                (buf[j] == 0 && buf[j + 1] == 0 && buf[j + 2] == 1)) {
-                break;
-            }
-            j++;
-        }
-        size_t nal_end = (j + 3u <= len) ? j : len;
-        cur->off = nal_end;
-        if (nal_end > nal_start) {
-            out->ptr = buf + nal_start;
-            out->len = nal_end - nal_start;
+        if (end > start) {
+            cur->off = end;
+            out->ptr = buf + start;
+            out->len = end - start;
             return 1;
         }
-        i = nal_end;
     }
     cur->off = len;
     return 0;
+}
+
+uint32_t tailrtc_video_frame_packet_count(const tailrtc_rtp_sender_t *sender,
+                                          const tailrtc_video_frame_t *frame)
+{
+    if (!sender || !frame || !frame->data || frame->len == 0) {
+        return 0u;
+    }
+    nal_cursor_t cursor = {frame->data, frame->len, 0, frame->is_avcc};
+    nal_slice_t nal;
+    if (!next_nal(&cursor, &nal)) {
+        return 0u;
+    }
+
+    size_t max_pay = rtp_effective_max_payload(sender);
+    if (max_pay <= 3u) {
+        return UINT32_MAX;
+    }
+
+    uint64_t total = 0u;
+    int is_h265 = (frame->codec == TAILRTC_CODEC_H265);
+    if (frame->is_keyframe) {
+        if (is_h265) {
+            if (frame->vps && frame->vps_len > 0 &&
+                frame->sps && frame->sps_len > 0 &&
+                frame->pps && frame->pps_len > 0) {
+                size_t ap_len = 2u + (2u + frame->vps_len) + (2u + frame->sps_len) + (2u + frame->pps_len);
+                total += (ap_len <= max_pay && frame->vps_len >= 2u &&
+                          frame->sps_len >= 2u && frame->pps_len >= 2u) ? 1u : 3u;
+            }
+        } else {
+            if (frame->sps && frame->sps_len > 0 &&
+                frame->pps && frame->pps_len > 0) {
+                size_t stap_len = 1u + 2u + frame->sps_len + 2u + frame->pps_len;
+                total += (stap_len <= max_pay) ? 1u : 2u;
+            }
+        }
+    }
+
+    do {
+        const size_t nal_len = nal.len;
+        if (nal_len <= max_pay) {
+            total += 1u;
+        } else if (is_h265) {
+            if (nal_len <= 2u) {
+                total += 1u;
+            } else {
+                size_t max_frag = max_pay - 3u;
+                size_t pay = nal_len - 2u;
+                total += (uint64_t)((pay + max_frag - 1u) / max_frag);
+            }
+        } else {
+            size_t max_frag = max_pay - 2u;
+            size_t pay = nal_len - 1u;
+            total += (uint64_t)((pay + max_frag - 1u) / max_frag);
+        }
+    } while (next_nal(&cursor, &nal));
+
+    return (total > UINT32_MAX) ? UINT32_MAX : (uint32_t)total;
 }
 
 int tailrtc_h264_packetize_frame(tailrtc_rtp_sender_t *sender,

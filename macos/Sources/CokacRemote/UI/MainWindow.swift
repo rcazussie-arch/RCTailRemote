@@ -586,7 +586,7 @@ final class HubViewController: NSViewController {
         ]
         let prefix = map[AppLanguage.shared.resolvedCode] ?? ""
         _ = prefix // the fork has one English guide
-        return URL(string: "https://github.com/kstost/cokactail/blob/main/SKILL.md")!
+        return URL(string: "https://github.com/rcazussie-arch/RCTailRemote/blob/main/SKILL.md")!
     }
 
     @objc private func toggleLaunchAtLogin(_ sender: NSButton) {

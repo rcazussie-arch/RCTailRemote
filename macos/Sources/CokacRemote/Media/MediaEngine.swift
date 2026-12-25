@@ -138,7 +138,7 @@ final class MediaEngine {
             if activity == nil {
                 activity = ProcessInfo.processInfo.beginActivity(
                     options: [.userInitiated, .latencyCritical],
-                    reason: "Active CokacRemote remote desktop session"
+                    reason: "Active RCTailRemote remote desktop session"
                 )
             }
         }

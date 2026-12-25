@@ -7,9 +7,9 @@
     <key>CFBundleExecutable</key>
     <string>CokacRemote</string>
     <key>CFBundleName</key>
-    <string>CokacRemote</string>
+    <string>RCTailRemote</string>
     <key>CFBundleDisplayName</key>
-    <string>CokacRemote</string>
+    <string>RCTailRemote</string>
     <key>CFBundleIconFile</key>
     <string>CokacRemote.icns</string>
     <key>CFBundlePackageType</key>
@@ -25,7 +25,7 @@
     <key>LSUIElement</key>
     <true/>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>CokacRemote connects your browser to this Mac over your Tailscale network.</string>
+    <string>RCTailRemote connects your browser to this Mac over your Tailscale network.</string>
     <key>NSAudioCaptureUsageDescription</key>
     <string>Stream this Mac’s system audio when the viewer turns sound on.</string>
 </dict>

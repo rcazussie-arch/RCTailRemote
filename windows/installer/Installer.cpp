@@ -32,7 +32,7 @@ constexpr UINT kInstallDoneMsg = WM_APP + 1;
 
 enum ControlId {
     IdClose = 10, IdRemoteUnlock = 11, IdDesktopShortcut = 12, IdChangeDir = 13,
-    IdPrivacy = 14, IdAction = 15
+    IdPrivacy = 14, IdAction = 15, IdGuide = 16
 };
 
 enum class Mode { Install, Uninstall };
@@ -49,7 +49,7 @@ std::wstring gErrorMsg;
 std::string gLang;
 HWND gWnd = nullptr, gHot = nullptr;
 HWND gCloseBtn = nullptr, gRemoteBtn = nullptr, gDesktopBtn = nullptr, gChangeBtn = nullptr,
-     gPrivacyBtn = nullptr, gActionBtn = nullptr;
+     gPrivacyBtn = nullptr, gActionBtn = nullptr, gGuideBtn = nullptr;
 int gDpi = 96, gTextScale = 100;
 bool gDark = false, gHighContrast = false;
 COLORREF cBg, cCard, cLine, cInk, cMuted, cAccent, cAccentText, cGood, cWarn;
@@ -335,6 +335,9 @@ void layoutControls() {
     int cw = cr.right, ch = cr.bottom;
     MoveWindow(gCloseBtn, cw - px(44), px(14), px(30), px(30), TRUE);
     bool showOpts = (gMode == Mode::Install && gState == State::Ready);
+    const bool showGuide = gMode == Mode::Install && gState != State::Working;
+    ShowWindow(gGuideBtn, showGuide ? SW_SHOWNA : SW_HIDE);
+    if (showGuide) MoveWindow(gGuideBtn, px(86), px(73), cw - px(116), px(24), TRUE);
     ShowWindow(gRemoteBtn, showOpts ? SW_SHOWNA : SW_HIDE);
     ShowWindow(gDesktopBtn, showOpts ? SW_SHOWNA : SW_HIDE);
     ShowWindow(gChangeBtn, showOpts ? SW_SHOWNA : SW_HIDE);
@@ -552,6 +555,9 @@ void drawButtonItem(const DRAWITEMSTRUCT &d) {
         gRT->Clear(d2dColor(cCard));
         drawText(txt, gFmtSmall.Get(), 0.0f, 0.0f, float(bw), float(bh), hot ? cAccent : cMuted,
                  DWRITE_TEXT_ALIGNMENT_TRAILING);
+    } else if (d.CtlID == IdGuide) {
+        gRT->Clear(d2dColor(cBg));
+        drawText(txt, gFmtSub.Get(), 0.0f, 0.0f, float(bw), float(bh), hot || pressed ? cInk : cAccent);
     } else if (d.CtlID == IdPrivacy) {
         gRT->Clear(d2dColor(cBg));
         drawText(txt, gFmtSmall.Get(), 0.0f, 0.0f, float(bw), float(bh), hot ? cInk : cMuted);
@@ -569,6 +575,10 @@ void drawButtonItem(const DRAWITEMSTRUCT &d) {
     }
 
     if (gRT->EndDraw() == D2DERR_RECREATE_TARGET) discardResources();
+    if (d.CtlID == IdGuide && (d.itemState & ODS_FOCUS) && !(d.itemState & ODS_NOFOCUSRECT)) {
+        RECT focus{0, 0, bw, bh};
+        DrawFocusRect(mem, &focus);
+    }
     BitBlt(d.hDC, r.left, r.top, bw, bh, mem, 0, 0, SRCCOPY);
     SelectObject(mem, oldBmp);
     DeleteObject(bmp);
@@ -588,6 +598,7 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
         DwmSetWindowAttribute(w, 33, &corner, sizeof corner);
 
         gCloseBtn = makeBtn(IdClose, L"");
+        gGuideBtn = makeBtn(IdGuide, T(i18n::Key::InstConnectionGuide));
         gRemoteBtn = makeBtn(IdRemoteUnlock, T(i18n::Key::InstRemoteUnlockOpt));
         gDesktopBtn = makeBtn(IdDesktopShortcut, T(i18n::Key::InstDesktopShortcutOpt));
         gChangeBtn = makeBtn(IdChangeDir, T(i18n::Key::InstChangeFolder));
@@ -658,8 +669,13 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             pickInstallFolder();
             return 0;
         }
+        if (id == IdGuide && gMode == Mode::Install && gState != State::Working) {
+            MessageBoxW(w, T(i18n::Key::InstConnectionHelp).c_str(),
+                        T(i18n::Key::InstConnectionGuide).c_str(), MB_OK | MB_ICONINFORMATION);
+            return 0;
+        }
         if (id == IdPrivacy) {
-            ShellExecuteW(w, L"open", L"https://github.com/kstost/cokactail/blob/main/SECURITY.md", nullptr, nullptr, SW_SHOWNORMAL);
+            ShellExecuteW(w, L"open", L"https://github.com/rcazussie-arch/RCTailRemote/blob/main/SECURITY.md", nullptr, nullptr, SW_SHOWNORMAL);
             return 0;
         }
         if (id == IdAction) {

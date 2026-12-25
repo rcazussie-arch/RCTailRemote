@@ -1,10 +1,10 @@
 # Third-Party Licenses
 
-CokacRemote is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)** (see [LICENSE](LICENSE)).
+RCTailRemote is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)** (see [LICENSE](LICENSE)).
 
-CokacRemote is a modified version of TailRemote (https://github.com/LewisOrton/tailremote) by Lewis Orton and the TailRemote contributors, modified starting 19 December 2026. See [NOTICE.md](NOTICE.md). The corresponding source is at https://github.com/kstost/cokactail.
+RCTailRemote is a modified version of CokacRemote (https://github.com/kstost/cokactail), which is a modified version of TailRemote (https://github.com/LewisOrton/tailremote) by Lewis Orton and the TailRemote contributors. CokacRemote was modified starting 19 December 2026 and RCTailRemote starting 25 December 2026. See [NOTICE.md](NOTICE.md). The corresponding source is at https://github.com/rcazussie-arch/RCTailRemote.
 
-CokacRemote links against the following third-party open-source library:
+RCTailRemote links against the following third-party open-source library:
 
 | Component | Platform | License | Source |
 |---|---|---|---|

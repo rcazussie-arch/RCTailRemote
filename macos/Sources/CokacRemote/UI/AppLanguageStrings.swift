@@ -21,8 +21,8 @@ extension AppLanguage {
             let korean = code == "ko"
             table["menu.password"] = korean ? "원격 접속 비밀번호 설정…" : "Set Remote Password…"
             table["alert.oldPartsTitle"] = korean ? "이전 버전의 구성 요소가 남아 있습니다" : "A part of an earlier version is still installed"
-            table["alert.oldPartsBody"] = korean ? "이 버전에는 로그인 창 원격 접속이 없지만, 이전 버전이 설치한 파일을 지우지 못했습니다. Mac을 재시동한 뒤 CokacRemote를 다시 여세요. 이 메시지가 또 나오면 터미널에서 다음 명령을 실행하세요." : "This version has no remote access at the login window, but the files an earlier version installed for it could not be deleted. Restart the Mac and open CokacRemote again. If this message comes back, run this command in Terminal:"
-            table["alert.oldDaemonBody"] = korean ? "이전 버전의 원격 잠금 해제가 설치한 백그라운드 서비스를 제거하지 못했습니다. 이 서비스는 더 이상 쓰이지 않습니다. CokacRemote를 다시 열면 제거를 다시 시도합니다. 이 메시지가 또 나오면 시스템 설정 → 일반 → 로그인 항목에서 CokacRemote의 백그라운드 실행을 끄세요." : "The background service that Remote Unlock of an earlier version installed could not be removed. It is no longer used. CokacRemote tries again the next time it is opened. If this message comes back, turn off CokacRemote's background activity in System Settings → General → Login Items."
+            table["alert.oldPartsBody"] = korean ? "이 버전에는 로그인 창 원격 접속이 없지만, 이전 버전이 설치한 파일을 지우지 못했습니다. Mac을 재시동한 뒤 RCTailRemote를 다시 여세요. 이 메시지가 또 나오면 터미널에서 다음 명령을 실행하세요." : "This version has no remote access at the login window, but the files an earlier version installed for it could not be deleted. Restart the Mac and open RCTailRemote again. If this message comes back, run this command in Terminal:"
+            table["alert.oldDaemonBody"] = korean ? "이전 버전의 원격 잠금 해제가 설치한 백그라운드 서비스를 제거하지 못했습니다. 이 서비스는 더 이상 쓰이지 않습니다. RCTailRemote를 다시 열면 제거를 다시 시도합니다. 이 메시지가 또 나오면 시스템 설정 → 일반 → 로그인 항목에서 RCTailRemote의 백그라운드 실행을 끄세요." : "The background service that Remote Unlock of an earlier version installed could not be removed. It is no longer used. RCTailRemote tries again the next time it is opened. If this message comes back, turn off RCTailRemote's background activity in System Settings → General → Login Items."
             table["hub.password"] = korean ? "원격 비밀번호 변경…" : "Change Remote Password…"
             table["hub.passwordUnset"] = korean ? "원격 비밀번호 설정…" : "Set Remote Password…"
             table["hub.passwordHelp"] = korean ? "원격 접속에 필요한 비밀번호입니다. 설정하기 전에는 원격 접속이 거부됩니다." : "Required for remote access. Until it is set, remote connections are refused."
@@ -45,8 +45,8 @@ extension AppLanguage {
         "alert.openFailed": "Could not open {name}",
         "alert.checkTailscale": "Check that both devices are connected to Tailscale.",
         "alert.launchAtLoginFailed": "Could not update Launch at Login",
-        "alert.launchAtLoginSummary": "macOS could not update the login item for CokacRemote.",
-        "alert.loginItemRequiresApproval": "Allow CokacRemote in System Settings → General → Login Items, then try again.",
+        "alert.launchAtLoginSummary": "macOS could not update the login item for RCTailRemote.",
+        "alert.loginItemRequiresApproval": "Allow RCTailRemote in System Settings → General → Login Items, then try again.",
         "ai.directFailed": "Direct network couldn’t start on this port.",
         "ai.tailscaleFailed": "Tailscale connection hit an unexpected issue.",
         "tailscale.tunRequired": "Tailscale requires TUN mode (userspace unsupported).",
@@ -126,17 +126,17 @@ extension AppLanguage {
 
     private static let rawTables: [(String, String)] = [
         ("en", """
-        CokacRemote · Local
-        CokacRemote · {count} connected
+        RCTailRemote · Local
+        RCTailRemote · {count} connected
         Looking for desktops…
-        No other CokacRemote desktops online
+        No other RCTailRemote desktops online
         {name} · Controlling this Mac
         {name} · Unavailable
-        Open CokacRemote…
+        Open RCTailRemote…
         Connect to Tailscale
         Check for Updates…
         Update Available (v{version})…
-        Quit CokacRemote
+        Quit RCTailRemote
         {count} connected
         Ready
         Setup needed
@@ -167,7 +167,7 @@ extension AppLanguage {
         My Devices
         Looking for your other Macs…
         No other devices yet
-        Open CokacRemote on another Mac to connect in one click, or scan the QR code above from your phone.
+        Open RCTailRemote on another Mac to connect in one click, or scan the QR code above from your phone.
         Controlling this Mac
         Online
         Offline
@@ -179,7 +179,7 @@ extension AppLanguage {
         Verifying update…
         Installing & restarting…
         You’re up to date
-        CokacRemote {version} is currently the newest version available.
+        RCTailRemote {version} is currently the newest version available.
         OK
         Update Available (v{version})
         Update Now
@@ -196,17 +196,17 @@ extension AppLanguage {
         {n}d ago
         """),
         ("zh-Hans", """
-        CokacRemote · 仅本地
-        CokacRemote · {count} 个连接
+        RCTailRemote · 仅本地
+        RCTailRemote · {count} 个连接
         正在查找设备…
-        暂无其他在线的 CokacRemote 设备
+        暂无其他在线的 RCTailRemote 设备
         {name} · 正在控制此 Mac
         {name} · 不可用
-        打开 CokacRemote…
+        打开 RCTailRemote…
         连接 Tailscale
         检查更新…
         发现新版本 (v{version})…
-        退出 CokacRemote
+        退出 RCTailRemote
         {count} 个连接
         就绪
         待授权
@@ -237,7 +237,7 @@ extension AppLanguage {
         我的设备
         正在查找其他设备…
         暂无其他设备
-        在另一台电脑打开 CokacRemote 即可一键连接，或用手机扫描上方二维码。
+        在另一台电脑打开 RCTailRemote 即可一键连接，或用手机扫描上方二维码。
         正在控制此 Mac
         在线
         离线
@@ -249,7 +249,7 @@ extension AppLanguage {
         正在校验安装包…
         正在安装并重启…
         已是最新版本
-        CokacRemote {version} 已是当前最新版本。
+        RCTailRemote {version} 已是当前最新版本。
         好
         发现新版本 (v{version})
         立即更新
@@ -266,17 +266,17 @@ extension AppLanguage {
         {n} 天前
         """),
         ("zh-Hant", """
-        CokacRemote · 僅本機
-        CokacRemote · {count} 個已連線
+        RCTailRemote · 僅本機
+        RCTailRemote · {count} 個已連線
         正在搜尋裝置…
-        目前無其他線上 CokacRemote 裝置
+        目前無其他線上 RCTailRemote 裝置
         {name} · 正在控制此 Mac
         {name} · 無法使用
-        開啟 CokacRemote…
+        開啟 RCTailRemote…
         連線至 Tailscale
         檢查更新…
         有新版本可用 (v{version})…
-        結束 CokacRemote
+        結束 RCTailRemote
         {count} 個已連線
         就緒
         待授權
@@ -307,7 +307,7 @@ extension AppLanguage {
         我的裝置
         正在搜尋其他裝置…
         尚無其他裝置
-        在另一台電腦開啟 CokacRemote 即可一鍵連線，或用手機掃描上方 QR 碼。
+        在另一台電腦開啟 RCTailRemote 即可一鍵連線，或用手機掃描上方 QR 碼。
         正在控制此 Mac
         線上
         離線
@@ -319,7 +319,7 @@ extension AppLanguage {
         正在驗證更新…
         正在安裝並重新啟動…
         已是最新版本
-        CokacRemote {version} 已是目前最新版本。
+        RCTailRemote {version} 已是目前最新版本。
         好
         有新版本可用 (v{version})
         立即更新
@@ -336,17 +336,17 @@ extension AppLanguage {
         {n} 天前
         """),
         ("ja", """
-        CokacRemote · ローカル
-        CokacRemote · {count} 件接続中
+        RCTailRemote · ローカル
+        RCTailRemote · {count} 件接続中
         デバイスを検索中…
-        他にオンラインの CokacRemote デバイスはありません
+        他にオンラインの RCTailRemote デバイスはありません
         {name} · この Mac を操作中
         {name} · 利用不可
-        CokacRemote を開く…
+        RCTailRemote を開く…
         Tailscale に接続
         アップデートを確認…
         アップデートあり (v{version})…
-        CokacRemote を終了
+        RCTailRemote を終了
         {count} 件接続中
         準備完了
         設定が必要
@@ -377,7 +377,7 @@ extension AppLanguage {
         マイデバイス
         他のデバイスを検索中…
         他のデバイスはありません
-        別の Mac で CokacRemote を開いてワンクリックで接続するか、スマホで上の QR コードを読み取ってください。
+        別の Mac で RCTailRemote を開いてワンクリックで接続するか、スマホで上の QR コードを読み取ってください。
         この Mac を操作中
         オンライン
         オフライン
@@ -389,7 +389,7 @@ extension AppLanguage {
         アップデートを検証中…
         インストールして再起動中…
         最新バージョンです
-        CokacRemote {version} は現在最新です。
+        RCTailRemote {version} は現在最新です。
         OK
         アップデートあり (v{version})
         今すぐアップデート
@@ -406,17 +406,17 @@ extension AppLanguage {
         {n}日前
         """),
         ("ko", """
-        CokacRemote · 로컬
-        CokacRemote · {count}개 연결됨
+        RCTailRemote · 로컬
+        RCTailRemote · {count}개 연결됨
         기기 검색 중…
-        온라인 상태인 다른 CokacRemote 기기가 없습니다
+        온라인 상태인 다른 RCTailRemote 기기가 없습니다
         {name} · 이 Mac 제어 중
         {name} · 사용 불가
-        CokacRemote 열기…
+        RCTailRemote 열기…
         Tailscale 연결
         업데이트 확인…
         업데이트 가능 (v{version})…
-        CokacRemote 종료
+        RCTailRemote 종료
         {count}개 연결됨
         준비됨
         설정 필요
@@ -447,7 +447,7 @@ extension AppLanguage {
         내 기기
         다른 Mac 검색 중…
         다른 기기가 아직 없습니다
-        다른 Mac에서 CokacRemote를 열어 원클릭으로 연결하거나 위 QR 코드를 스캔하세요.
+        다른 Mac에서 RCTailRemote를 열어 원클릭으로 연결하거나 위 QR 코드를 스캔하세요.
         이 Mac 제어 중
         온라인
         오프라인
@@ -459,7 +459,7 @@ extension AppLanguage {
         업데이트 검증 중…
         설치 및 재시작 중…
         최신 버전입니다
-        현재 최신 버전(CokacRemote {version})을 사용 중입니다.
+        현재 최신 버전(RCTailRemote {version})을 사용 중입니다.
         확인
         업데이트 가능 (v{version})
         지금 업데이트
@@ -476,17 +476,17 @@ extension AppLanguage {
         {n}일 전
         """),
         ("de", """
-        CokacRemote · Lokal
-        CokacRemote · {count} verbunden
+        RCTailRemote · Lokal
+        RCTailRemote · {count} verbunden
         Suche nach Desktops…
-        Keine weiteren CokacRemote-Geräte online
+        Keine weiteren RCTailRemote-Geräte online
         {name} · Steuert diesen Mac
         {name} · Nicht verfügbar
-        CokacRemote öffnen…
+        RCTailRemote öffnen…
         Mit Tailscale verbinden
         Nach Updates suchen…
         Update verfügbar (v{version})…
-        CokacRemote beenden
+        RCTailRemote beenden
         {count} verbunden
         Bereit
         Einrichtung nötig
@@ -517,7 +517,7 @@ extension AppLanguage {
         Meine Geräte
         Suche nach anderen Macs…
         Noch keine anderen Geräte
-        Öffne CokacRemote auf einem anderen Mac oder scanne oben den QR-Code.
+        Öffne RCTailRemote auf einem anderen Mac oder scanne oben den QR-Code.
         Steuert diesen Mac
         Online
         Offline
@@ -529,7 +529,7 @@ extension AppLanguage {
         Update wird überprüft…
         Wird installiert & neu gestartet…
         Auf dem neuesten Stand
-        CokacRemote {version} ist die neueste Version.
+        RCTailRemote {version} ist die neueste Version.
         OK
         Update verfügbar (v{version})
         Jetzt aktualisieren
@@ -546,17 +546,17 @@ extension AppLanguage {
         vor {n} T.
         """),
         ("fr", """
-        CokacRemote · Local
-        CokacRemote · {count} connecté(s)
+        RCTailRemote · Local
+        RCTailRemote · {count} connecté(s)
         Recherche d’appareils…
-        Aucun autre appareil CokacRemote en ligne
+        Aucun autre appareil RCTailRemote en ligne
         {name} · Contrôle ce Mac
         {name} · Indisponible
-        Ouvrir CokacRemote…
+        Ouvrir RCTailRemote…
         Se connecter à Tailscale
         Rechercher des mises à jour…
         Mise à jour disponible (v{version})…
-        Quitter CokacRemote
+        Quitter RCTailRemote
         {count} connecté(s)
         Prêt
         À configurer
@@ -587,7 +587,7 @@ extension AppLanguage {
         Mes appareils
         Recherche d’autres Mac…
         Aucun autre appareil
-        Ouvrez CokacRemote sur un autre Mac ou scannez le QR code ci-dessus.
+        Ouvrez RCTailRemote sur un autre Mac ou scannez le QR code ci-dessus.
         Contrôle ce Mac
         En ligne
         Hors ligne
@@ -599,7 +599,7 @@ extension AppLanguage {
         Vérification…
         Installation et redémarrage…
         À jour
-        CokacRemote {version} est la dernière version disponible.
+        RCTailRemote {version} est la dernière version disponible.
         OK
         Mise à jour disponible (v{version})
         Mettre à jour
@@ -616,17 +616,17 @@ extension AppLanguage {
         il y a {n} j
         """),
         ("es", """
-        CokacRemote · Local
-        CokacRemote · {count} conectado(s)
+        RCTailRemote · Local
+        RCTailRemote · {count} conectado(s)
         Buscando equipos…
-        No hay otros equipos CokacRemote en línea
+        No hay otros equipos RCTailRemote en línea
         {name} · Controlando este Mac
         {name} · No disponible
-        Abrir CokacRemote…
+        Abrir RCTailRemote…
         Conectar a Tailscale
         Buscar actualizaciones…
         Actualización disponible (v{version})…
-        Salir de CokacRemote
+        Salir de RCTailRemote
         {count} conectado(s)
         Listo
         Sin configurar
@@ -657,7 +657,7 @@ extension AppLanguage {
         Mis dispositivos
         Buscando otros Mac…
         Aún no hay otros dispositivos
-        Abre CokacRemote en otro Mac o escanea el código QR de arriba con tu teléfono.
+        Abre RCTailRemote en otro Mac o escanea el código QR de arriba con tu teléfono.
         Controlando este Mac
         En línea
         Sin conexión
@@ -669,7 +669,7 @@ extension AppLanguage {
         Verificando actualización…
         Instalando y reiniciando…
         Estás al día
-        CokacRemote {version} es la versión más reciente.
+        RCTailRemote {version} es la versión más reciente.
         Aceptar
         Actualización disponible (v{version})
         Actualizar ahora
@@ -686,17 +686,17 @@ extension AppLanguage {
         hace {n} d
         """),
         ("pt", """
-        CokacRemote · Local
-        CokacRemote · {count} conectado(s)
+        RCTailRemote · Local
+        RCTailRemote · {count} conectado(s)
         Procurando computadores…
-        Nenhum outro computador CokacRemote online
+        Nenhum outro computador RCTailRemote online
         {name} · Controlando este Mac
         {name} · Indisponível
-        Abrir CokacRemote…
+        Abrir RCTailRemote…
         Conectar ao Tailscale
         Verificar atualizações…
         Atualização disponível (v{version})…
-        Encerrar CokacRemote
+        Encerrar RCTailRemote
         {count} conectado(s)
         Pronto
         Configurar
@@ -727,7 +727,7 @@ extension AppLanguage {
         Meus dispositivos
         Procurando seus outros Macs…
         Ainda não há outros dispositivos
-        Abra o CokacRemote em outro Mac para conectar com um clique, ou escaneie o código QR acima.
+        Abra o RCTailRemote em outro Mac para conectar com um clique, ou escaneie o código QR acima.
         Controlando este Mac
         Online
         Offline
@@ -739,7 +739,7 @@ extension AppLanguage {
         Verificando atualização…
         Instalando e reiniciando…
         Tudo atualizado
-        CokacRemote {version} já é a versão mais recente.
+        RCTailRemote {version} já é a versão mais recente.
         OK
         Atualização disponível (v{version})
         Atualizar agora

@@ -1,6 +1,6 @@
 # Development, Packaging & Testing
 
-This document covers building CokacRemote from source, signing/notarizing macOS releases, and running end-to-end tests.
+This document covers building RCTailRemote from source, signing/notarizing macOS releases, and running end-to-end tests.
 
 ---
 
@@ -14,7 +14,7 @@ Requires Xcode Command Line Tools (Swift 5.10+) on Apple Silicon (macOS 13.0+):
 open ~/Applications/CokacRemote.app
 ```
 
-This builds `CokacRemote.app`, installs it to `~/Applications/CokacRemote.app`, and symlinks the CLI to `/opt/homebrew/bin/cokacremote`.
+The Mac app displays RCTailRemote. For compatibility, the installer keeps `~/Applications/CokacRemote.app`, the bundle ID `com.cokacdir.cokacremote` and the CLI name `cokacremote`. The CLI link goes in `/opt/homebrew/bin` when writable or `~/.local/bin` otherwise.
 
 Settings are persisted in `~/Library/Application Support/CokacRemote/settings.json`.
 
@@ -41,7 +41,7 @@ scripts/make-dmg.sh
 
 `scripts/make-dmg.sh` checks that the tree is committed and the version is new, finds the certificate, sets up the notarization profile the first time (it asks for the Apple ID and stores the credentials in the keychain; the choice is remembered in the git-ignored `scripts/signing.env`), runs the tests, then builds, signs, notarizes and staples through `macos/release.sh`. It verifies that the license files are inside the app, writes `SHA256SUMS.txt` and release notes to `macos/dist/`, and tags the commit `cokacremote-v<version>`.
 
-It does not push or publish. It ends by printing the two commands that do: pushing the commit with its tag, and creating the GitHub release with the DMG attached. Because the program is under AGPL-3.0, publish the tag together with the binary: the tag is the binary's source.
+The release script prints manual publication steps for `rcazussie-arch/RCTailRemote`. It prefers the `rctailremote` remote when present and falls back to `origin`. Verify the selected remote before pushing. The DMG and ZIP use the RCTailRemote name and contain `CokacRemote.app`. Because the program is under AGPL-3.0, publish the tag together with the binary: the tag is the binary's source.
 
 Options: `SKIP_TESTS=1`, `ALLOW_SAME_VERSION=1` (rebuild an already tagged version from its commit), `ALLOW_DIRTY=1` (trial build with uncommitted changes, never tagged), `NO_TAG=1`.
 

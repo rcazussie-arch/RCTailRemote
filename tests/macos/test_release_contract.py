@@ -31,6 +31,7 @@ class MacOSReleaseContractTest(unittest.TestCase):
             shutil.copy2(RELEASE_SH, macos_dir / "release.sh")
             (macos_dir / "release.sh").chmod(0o755)
             shutil.copy2(REPO_ROOT / "macos" / "Packaging" / "Info.plist", pkg_dir / "Info.plist")
+            (pkg_dir / "Connection-Guide.txt").write_text("guide\n", encoding="utf-8")
 
             log_file = root / "calls.log"
             _write_exe(

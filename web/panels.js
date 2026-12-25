@@ -1,3 +1,4 @@
+import { videoBufferMs } from './codec.js';
 import { api } from './api.js';
 import { copyTextToClipboard } from './clipboard-data.js';
 import { displayModeControls, getDisplayModeVersion, viewerMatchTarget, windowsDisplayModes } from './display-mode.js';
@@ -702,7 +703,7 @@ export function installPanels({
         sender.textContent =
           mediaReadout(
             record,
-            'encoderImplementation',
+            record.encoderName ? 'encoderName' : 'encoderImplementation',
             'powerEfficientEncoder',
             'totalEncodeTime',
             'framesEncoded',
@@ -730,6 +731,9 @@ export function installPanels({
       const pair = report.get(report.get(inbound.transportId)?.selectedCandidatePairId);
       const dt = previousReceiver ? (inbound.timestamp - previousReceiver.timestamp) / 1000 : 0;
       const bits = (inbound.bytesReceived - previousReceiver?.bytesReceived) * 8;
+      const bufferMs = videoBufferMs(inbound, previousReceiver);
+      const minimumBufferMs = videoBufferMs(inbound, previousReceiver, 'jitterBufferMinimumDelay');
+      const targetBufferMs = videoBufferMs(inbound, previousReceiver, 'jitterBufferTargetDelay');
       receiver.textContent = join(
         codec,
         mediaReadout(
@@ -740,6 +744,9 @@ export function installPanels({
           'framesDecoded',
           previousReceiver,
         ),
+        bufferMs !== null && `buffer ${bufferMs.toFixed(1)} ms`,
+        targetBufferMs !== null && `target buffer ${targetBufferMs.toFixed(1)} ms`,
+        minimumBufferMs !== null && `min buffer ${minimumBufferMs.toFixed(1)} ms`,
         Number.isFinite(inbound.framesDropped) && `dropped ${inbound.framesDropped}`,
       );
       lastRttText = Number.isFinite(pair?.currentRoundTripTime)

@@ -1,0 +1,50 @@
+RCTailRemote 연결 안내 / Connection guide
+
+Mac 버전은 CokacRemote에서 RCTailRemote로 이름만 바뀌었습니다.
+
+호스트는 화면을 보여 주고 제어를 받는 컴퓨터입니다.
+리모트는 그 화면을 보며 조작하는 기기입니다. 브라우저로 접속하므로
+RCTailRemote를 따로 설치할 필요가 없습니다.
+
+리모트(내 브라우저) → 호스트(제어할 컴퓨터)
+  Windows → Mac      Mac에 RCTailRemote를 설치합니다.
+  Mac → Windows      대상 Windows PC에 RCTailRemote를 설치합니다.
+  Windows → Windows  대상 PC에 RCTailRemote를 설치합니다.
+  Mac → Mac          대상 Mac에 RCTailRemote를 설치합니다.
+
+1. 두 기기를 같은 Tailscale 네트워크에 연결하세요.
+2. 호스트에서 RCTailRemote를 열고 원격 비밀번호를 설정하세요.
+   Mac에서는 화면 기록과 손쉬운 사용 권한도 허용하세요.
+3. 리모트의 브라우저에서 호스트에 표시된 HTTPS 주소를 열고
+   호스트의 원격 비밀번호를 입력하세요.
+
+양방향으로 사용하려면 두 컴퓨터 모두 호스트로 설정하세요.
+접속할 때마다 제어할 컴퓨터의 주소와 비밀번호를 사용하세요.
+
+앱에서 주소를 찾을 때는 Windows의 ‘호스트 · 이 PC 공유’ 또는
+Mac의 ‘이 Mac 공유’를 보세요. 다른 컴퓨터를 선택할 때는
+Windows의 ‘리모트 · 다른 컴퓨터 제어’ 또는 Mac의 ‘내 기기’를 보세요.
+
+On Mac, only the name has changed from CokacRemote to RCTailRemote.
+
+The host shares its screen and accepts input. The remote is the device
+you control it from. A browser is enough on that device.
+
+Remote (your browser) → Host (computer to control)
+  Windows → Mac      Install RCTailRemote on the Mac.
+  Mac → Windows      Install RCTailRemote on the Windows PC.
+  Windows → Windows  Install RCTailRemote on the target PC.
+  Mac → Mac          Install RCTailRemote on the target Mac.
+
+1. Join both devices to the same Tailscale network.
+2. On the host, open RCTailRemote and set a remote password.
+   On a Mac host, also grant Screen Recording and Accessibility.
+3. On the remote, open the host's HTTPS address in a browser and
+   enter the host's remote password.
+
+For access in both directions, set up both computers as hosts.
+Use the address and password of the computer you want to control.
+
+Find your link under “Host · Share this PC” on Windows or “Share This Mac”
+on Mac. To choose another host, use “Remote · Control another computer”
+on Windows or “My Devices” on Mac.

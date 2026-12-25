@@ -1,6 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
+cat Packaging/Connection-Guide.txt
 ./build.sh
 app="$HOME/Applications/CokacRemote.app"
 mkdir -p "$HOME/Applications"
@@ -14,9 +15,9 @@ codesign --verify --deep --strict "$app"
 cli_target="$app/Contents/MacOS/CokacRemote"
 if [[ -d /opt/homebrew/bin && -w /opt/homebrew/bin ]]; then
     ln -sf "$cli_target" /opt/homebrew/bin/cokacremote
-    printf 'Installed %s (CLI: /opt/homebrew/bin/cokacremote)\n' "$app"
+    printf 'Installed RCTailRemote at %s (CLI: /opt/homebrew/bin/cokacremote)\n' "$app"
 else
     mkdir -p "$HOME/.local/bin"
     ln -sf "$cli_target" "$HOME/.local/bin/cokacremote"
-    printf 'Installed %s (CLI: %s/.local/bin/cokacremote)\n' "$app" "$HOME"
+    printf 'Installed RCTailRemote at %s (CLI: %s/.local/bin/cokacremote)\n' "$app" "$HOME"
 fi

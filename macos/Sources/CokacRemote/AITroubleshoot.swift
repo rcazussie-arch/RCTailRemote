@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 enum AITroubleshoot {
-    static let skillURL = "https://github.com/kstost/cokactail/blob/main/SKILL.md"
+    static let skillURL = "https://github.com/rcazussie-arch/RCTailRemote/blob/main/SKILL.md"
 
     static func redact(_ text: String) -> String {
         guard let regex = try? NSRegularExpression(

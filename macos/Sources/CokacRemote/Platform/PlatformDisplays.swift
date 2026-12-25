@@ -169,7 +169,7 @@ final class PlatformDisplays {
             if let m = CGDisplayCopyDisplayMode(pid) { savedModes[pid] = m }
         }
         let origin = monitor.map { CGDisplayBounds($0.displayID).origin } ?? CGPoint(x: rightEdge, y: 0)
-        guard let display = monitor ?? TVVirtualMonitor(name: "CokacRemote Display"),
+        guard let display = monitor ?? TVVirtualMonitor(name: "RCTailRemote Display"),
               display.configure(width: UInt(spec.width), height: UInt(spec.height), hiDPI: spec.hiDPI) else {
             throw PlatformError("macOS could not activate the requested virtual display mode.")
         }
@@ -407,7 +407,7 @@ final class PlatformDisplays {
         let cgMode = CGDisplayCopyDisplayMode(id)
         let swap = cgMode.map { PlatformDisplayMode.swapsAxes(display: id, mode: $0) } ?? false
         var info: [String: Any] = [
-            "id": key, "name": name ?? (virtual ? "CokacRemote Display" : "Display"),
+            "id": key, "name": name ?? (virtual ? "RCTailRemote Display" : "Display"),
             "width": swap ? mode.height : mode.width, "height": swap ? mode.width : mode.height,
             "pixelWidth": swap ? mode.pixelHeight : mode.pixelWidth,
             "pixelHeight": swap ? mode.pixelWidth : mode.pixelHeight, "refreshRate": mode.refreshRate,

@@ -87,6 +87,7 @@ rsync -a --delete ../web/ "$app/Contents/Resources/Web/"
 if [[ "$configuration" == "release" ]]; then
     # Served dynamically (180x180 PNG cached from CokacRemote.icns) by Server.swift.
     rm -f "$app/Contents/Resources/Web/icon-180.png"
+    python3 ../scripts/set-source-link.py "$app/Contents/Resources/Web"
     python3 ../scripts/minify-web.py "$app/Contents/Resources/Web"
     strip -N "$app/Contents/MacOS/CokacRemote"
 fi

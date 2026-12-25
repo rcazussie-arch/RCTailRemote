@@ -318,7 +318,7 @@ struct TSAccess: Sendable {
     func cachedLink(from clientIP: String?) throws -> Link? {
         guard !addresses.isEmpty else { return nil }
         guard let clientIP, !addresses.contains(clientIP) else {
-            throw PlatformError("This is your own Mac. Choose another desktop from the CokacRemote menu.", status: 409)
+            throw PlatformError("This is your own Mac. Choose another desktop from the RCTailRemote menu.", status: 409)
         }
         guard let viewer = peers.first(where: { $0.TailscaleIPs?.contains(clientIP) == true }) else {
             return nil
@@ -333,7 +333,7 @@ struct TSAccess: Sendable {
             throw AccessError("Tailscale address unavailable.")
         }
         guard let clientIP, own.TailscaleIPs?.contains(clientIP) != true else {
-            throw PlatformError("This is your own Mac. Choose another desktop from the CokacRemote menu.", status: 409)
+            throw PlatformError("This is your own Mac. Choose another desktop from the RCTailRemote menu.", status: 409)
         }
         guard let viewer = state.Peer?.values.first(where: { $0.TailscaleIPs?.contains(clientIP) == true }) else {
             throw AccessError("Could not identify the viewing device on Tailscale.")
@@ -462,7 +462,7 @@ struct TSAccess: Sendable {
         if let allowFunnel = config["AllowFunnel"] as? [String: Any] {
             for key in allowFunnel.keys where key.hasSuffix(portSuffix) {
                 if JSONObject.bool(allowFunnel, key) == true {
-                    throw AccessError("Tailscale port \(remotePort) is public. CokacRemote requires a private Serve route.")
+                    throw AccessError("Tailscale port \(remotePort) is public. RCTailRemote requires a private Serve route.")
                 }
             }
         }

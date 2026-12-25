@@ -15,6 +15,7 @@ namespace tv {
 struct StreamStats {
     std::mutex mutex;
     std::string backend;
+    std::string encoderName;
     std::string capture;
     std::string colorConvert;
     std::string error;

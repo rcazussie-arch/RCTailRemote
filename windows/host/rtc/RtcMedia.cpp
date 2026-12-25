@@ -236,6 +236,7 @@ VideoPipeline::VideoPipeline(Display display,
                     {
                         std::lock_guard lock(stats->mutex);
                         stats->backend = implementation;
+                        stats->encoderName = encoder->friendlyName();
                         stats->width = desktop->width();
                         stats->height = desktop->height();
                         stats->hdr = desktop->isHdrOutput();
@@ -398,6 +399,7 @@ VideoPipeline::VideoPipeline(Display display,
                                     key = true;
                                     std::lock_guard lock(stats->mutex);
                                     stats->backend = implementation;
+                                    stats->encoderName = encoder->friendlyName();
                                     stats->width = desktop->width();
                                     stats->height = desktop->height();
                                     stats->hdr = desktop->isHdrOutput();

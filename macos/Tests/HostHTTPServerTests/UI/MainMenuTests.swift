@@ -39,6 +39,15 @@ final class MainMenuTests: XCTestCase {
         )
     }
 
+    func testMenuUsesDisplayNameInEveryLanguage() throws {
+        for (language, table) in AppLanguage.strings {
+            for key in ["menu.local", "menu.connected", "menu.open", "menu.quit"] {
+                let title = try XCTUnwrap(table[key])
+                XCTAssertTrue(title.contains("RCTailRemote"), "\(language) \(key)")
+            }
+        }
+    }
+
     func testMakeMainMenuStructure() throws {
         let spy = TerminateSpy()
         let mainMenu = AppDelegate.makeMainMenu(target: spy)

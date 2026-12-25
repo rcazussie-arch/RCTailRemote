@@ -101,7 +101,7 @@ void openTroubleshootingDocs() {
     else if (model.language == "es") path = L"/es/docs#troubleshooting";
     else if (model.language == "pt") path = L"/pt/docs#troubleshooting";
     (void)path; // the fork has one English guide
-    std::wstring url = L"https://github.com/kstost/cokactail/blob/main/SKILL.md";
+    std::wstring url = L"https://github.com/rcazussie-arch/RCTailRemote/blob/main/SKILL.md";
     openUrl(url);
 }
 
