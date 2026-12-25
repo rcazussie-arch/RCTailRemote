@@ -223,3 +223,15 @@ jobs:
       - name: Run isolated Windows HTTP tests
         shell: pwsh
         run: python tests/windows/test_http_contract.py --host .\.build\build-x64\Release\cokacremote-http-test.exe
+
+      - name: Package a local test build and check its source link
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'package'
+          .\windows\release.ps1 -LocalTestSign -SkipBuild -Version 1.4.10 -Cache .\.build -OutputDir $out
+          Expand-Archive (Join-Path $out '*.zip') (Join-Path $env:RUNNER_TEMP 'unpacked')
+          $page = Get-Content -Raw (Join-Path $env:RUNNER_TEMP 'unpacked\RCTailRemote\Web\index.html')
+          $expected = "https://github.com/rcazussie-arch/RCTailRemote/tree/$(git rev-parse HEAD)"
+          if (!$page.Contains($expected)) { throw "Packaged viewer does not link to $expected" }
+          if (!(Get-ChildItem $out -Filter '*-setup.exe')) { throw 'Installer was not created' }
+          Write-Host "Source link OK: $expected"
