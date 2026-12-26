@@ -340,6 +340,18 @@ LRESULT handlePanelAppMessage(HWND w, UINT msg, WPARAM a, LPARAM b) {
         refresh();
         return 0;
     }
+    case serverSwitchDone: {
+        serverBusy = false;
+        if (!window || !IsWindow(w))
+            return 0;
+        // The state shown comes from the next status check, not from the click.
+        render();
+        refresh();
+        if (tv::ServerSwitchResult(b) == tv::ServerSwitchResult::Failed)
+            MessageBoxW(window, T(a ? tv::i18n::Key::ErrServerOn : tv::i18n::Key::ErrServerOff).c_str(),
+                        T(tv::i18n::Key::AppTitle).c_str(), MB_ICONWARNING);
+        return 0;
+    }
     case serviceDone: {
         serviceBusy = false;
         if (!window || !IsWindow(w))

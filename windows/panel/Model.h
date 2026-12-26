@@ -1,6 +1,7 @@
 #pragma once
 #include "HttpClient.h"
 #include "I18n.h"
+#include "ServerControl.h"
 #include "SettingsStore.h"
 #include "Tailnet.h"
 #include <windows.h>
@@ -44,6 +45,8 @@ struct Snapshot {
     std::string updateCurrent, updateAvailable, updateNotes;
     double updateProgress = 0.0;
     std::vector<std::string> controllingPeerIds;
+    // Off is a normal state here, not a failed request.
+    tv::ServerState server = tv::ServerState::Starting;
 };
 inline uint16_t apiPort() {
     static const uint16_t cached = []() -> uint16_t {
@@ -117,13 +120,28 @@ inline tv::JsonDoc request(const tv::http::Connection &connection, const wchar_t
     if (!doc) return fail("invalid response");
     return doc;
 }
+// An isolated panel (GUI test) talks to a fixture and must never look at the real service.
+inline tv::ServerState serverState(bool reachable) {
+    if (isIsolated()) return reachable ? tv::ServerState::On : tv::ServerState::Starting;
+    return tv::queryServerState(reachable);
+}
+// What the server would have reported, read locally while it is off.
+inline void fillOfflineFacts(Snapshot &s) {
+    s.server = serverState(false);
+    if (s.server != tv::ServerState::Off) return;
+    s.name = wide(tv::deviceName());
+    s.login = tv::launchAtLogin();
+    s.passwordSet = !tv::settings::read()["remotePassword"].str().empty();
+}
 inline Snapshot fetch(std::optional<bool> setting) {
     Snapshot s;
     s.writeFailed = setting.has_value();
     s.remoteUnlock = serviceInstalled();
     auto conn = tv::http::connectDirect(L"127.0.0.1", apiPort(), 2000, 2000, 2000, 4000);
-    if (!conn)
+    if (!conn) {
+        fillOfflineFacts(s);
         return s;
+    }
     if (setting) {
         auto body = tv::MutJsonDoc::object();
         body.root().set("launchAtLogin", *setting);
@@ -131,8 +149,10 @@ inline Snapshot fetch(std::optional<bool> setting) {
             s.writeFailed = false;
     }
     auto statusDoc = request(conn, L"/api/status");
-    if (!statusDoc)
+    if (!statusDoc) {
+        fillOfflineFacts(s);
         return s;
+    }
     auto status = statusDoc.root();
     s.skippedUpdateVersion = status.str("skippedUpdateVersion");
     s.name = wide(status.str("name"));
@@ -171,6 +191,7 @@ inline Snapshot fetch(std::optional<bool> setting) {
         s.updateProgress = u.num("progress", 0.0);
     }
     s.reachable = true;
+    s.server = serverState(true);
     return s;
 }
 inline bool postSettings(const std::string &payload) {

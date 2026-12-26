@@ -204,7 +204,12 @@ void layout() {
     put(WinCloseBtn, width - 44, 8, 36, 32);
 
     // Scrollable middle content (Share This PC + My Devices)
-    putScrollable(SectionLabel, 22, 54, width - 44, 20);
+    // Server state and switch share the section heading's row, right-aligned.
+    const int serverTextW = std::min(150, int(std::ceil(measureTextWidth(controls[ServerLabel].text, fmtRegular.Get()) /
+                                                        (float(dpi * textScale) / 9600.0f))) + 4);
+    putScrollable(ServerSwitch, width - 20 - 38, 52, 38, 22);
+    putScrollable(ServerLabel, width - 20 - 38 - 8 - serverTextW, 53, serverTextW, 20);
+    putScrollable(SectionLabel, 22, 54, std::max(60, width - 20 - 38 - 8 - serverTextW - 10 - 22), 20);
 
     // Tailscale card controls (card x = 20..width-20, h = 120; QR = 88x88 with exact 16dip top/bottom/right)
     int cardTop = 82;
@@ -312,6 +317,7 @@ struct RenderCache {
     std::wstring footerTooltip;
     bool login = false;
     bool remoteUnlock = false;
+    tv::ServerState server = tv::ServerState::Starting;
     bool fastPoll = false;
     size_t peerCount = 0;
     bool tsAiCopied = false;
@@ -377,6 +383,10 @@ void render(bool forceLayout) {
     std::wstring hintText;
     if (!hasFetched)
         hintText = T(tv::i18n::Key::HintStartingHost);
+    else if (serverIsOff())
+        hintText = T(tv::i18n::Key::ServerOffHint);
+    else if (model.server == tv::ServerState::Stopping)
+        hintText = T(tv::i18n::Key::ServerStopping);
     else if (!model.reachable)
         hintText = T(tv::i18n::Key::HintWaitingHost);
     else if (!model.url.empty() && !model.displays)
@@ -500,6 +510,7 @@ void render(bool forceLayout) {
 
     const bool online = tsActive || dirActive;
     const std::wstring nextState = !hasFetched         ? T(tv::i18n::Key::StatusStarting)
+                                   : serverIsOff()     ? T(tv::i18n::Key::ServerOff)
                                    : !online           ? T(tv::i18n::Key::StatusOffline)
                                    : !model.displays   ? T(tv::i18n::Key::StatusNoDisplay)
                                    : model.connections ? tv::i18n::format(T(tv::i18n::Key::StatusConnectedFmt), L"{n}",
@@ -516,6 +527,7 @@ void render(bool forceLayout) {
     const bool emptyVisible = peers.empty();
     const std::wstring emptyText = (!hasFetched && discovering)
         ? T(tv::i18n::Key::DevicesLooking)
+        : serverIsOff() ? T(tv::i18n::Key::ServerOffDevices)
         : T(stalePeers ? tv::i18n::Key::DevicesLoadFailed : tv::i18n::Key::DevicesEmpty);
     if (controls[EmptyLabel].visible != emptyVisible) {
         controls[EmptyLabel].visible = emptyVisible;
@@ -579,7 +591,19 @@ void render(bool forceLayout) {
     }
 
     enableIfChanged(Login, model.reachable && !settingsBusy);
-    enableIfChanged(RemoteUnlock, !serviceBusy);
+    // Installing the service starts the server, so that waits until the server is on.
+    enableIfChanged(RemoteUnlock, !serviceBusy && !serverBusy && (model.remoteUnlock || !serverIsOff()));
+    enableIfChanged(FooterPassword, !serverIsOff());
+    enableIfChanged(ServerSwitch, hasFetched && !serverBusy && !serviceBusy && !panel::isIsolated());
+    const std::wstring serverText = T(tv::serverStateKey(model.server));
+    if (controls[ServerLabel].text != serverText) {
+        set(ServerLabel, serverText);
+        needLayout = true;
+    }
+    if (!c.initialized || model.server != c.server) {
+        c.server = model.server;
+        invalidateControl(ServerSwitch);
+    }
     if (!c.initialized || model.login != c.login) {
         c.login = model.login;
         invalidateControl(Login);
@@ -632,6 +656,7 @@ void apply(Snapshot next) {
         next.updateCurrent = dialogs.activeUpdateCurrentVer;
     }
     hasFetched = true;
+    if (next.server == tv::ServerState::Off) stalePeers = true;
     model = std::move(next);
     render();
     if (tsWentOffline || tsCameOnline)

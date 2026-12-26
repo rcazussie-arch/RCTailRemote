@@ -138,6 +138,7 @@ add_library(host STATIC
   host/Preferences.cpp
   host/Peer.cpp
   host/Service.cpp
+  host/ServerControl.cpp
   host/cli/Cli.cpp
   host/cli/CliStatus.cpp
   host/cli/CliService.cpp
@@ -292,6 +293,10 @@ if(COKACREMOTE_BUILD_TESTS)
   target_include_directories(test_setup_error PRIVATE host)
   add_test(NAME test_setup_error COMMAND test_setup_error)
 
+  add_executable(test_server_switch tests/test_server_switch.cpp)
+  target_include_directories(test_server_switch PRIVATE host)
+  add_test(NAME test_server_switch COMMAND test_server_switch)
+
   add_executable(test_session_bitrate tests/test_session_bitrate.cpp)
   target_link_libraries(test_session_bitrate PRIVATE host)
   add_test(NAME test_session_bitrate COMMAND test_session_bitrate)
@@ -317,7 +322,7 @@ if(COKACREMOTE_BUILD_TESTS)
   add_test(NAME test_access_log COMMAND test_access_log)
 
   if(MSVC)
-    foreach(_tv_test test_json test_i18n test_capture_fit test_software_fallback test_software_pipeline test_encoder_async test_transfer_path test_miniqr test_tailopus test_lzma_bcj test_wake_on_lan test_direct_network test_input test_virtual_display_mode test_tailnet_serve test_browser_select test_setup_error test_session_bitrate test_transfer_download test_privileged_boundaries test_wgc_seh test_access_log)
+    foreach(_tv_test test_json test_i18n test_capture_fit test_software_fallback test_software_pipeline test_encoder_async test_transfer_path test_miniqr test_tailopus test_lzma_bcj test_wake_on_lan test_direct_network test_input test_virtual_display_mode test_tailnet_serve test_browser_select test_setup_error test_server_switch test_session_bitrate test_transfer_download test_privileged_boundaries test_wgc_seh test_access_log)
       target_compile_options(${_tv_test} PRIVATE /utf-8)
     endforeach()
   endif()

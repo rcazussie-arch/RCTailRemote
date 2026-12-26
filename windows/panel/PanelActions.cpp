@@ -341,6 +341,8 @@ void sendDirectAction(std::string payload) {
 void beginDiscovery(bool background) {
     if (discovering || IsIconic(window))
         return;
+    if (hasFetched && serverIsOff()) // the list comes from this PC's server
+        return;
     if (background && model.url.empty() && model.directEnabled)
         return;
     discovering = true;
@@ -495,6 +497,24 @@ void activate(int id) {
         return;
     }
     switch (id) {
+    case ServerSwitch: {
+        const bool on = !tv::serverWantedOn(model.server);
+        if (panel::isIsolated()) return;
+        serverBusy = true; // also blocks a second click while the question is open
+        render();
+        if (!on && !tv::confirmServerOff(window, model.language)) {
+            serverBusy = false;
+            render();
+            return;
+        }
+        if (!window || !IsWindow(window)) return;
+        HWND owner = window;
+        std::thread([owner, on] {
+            const auto result = tv::switchServer(on, owner);
+            PostMessageW(owner, serverSwitchDone, on ? 1 : 0, LPARAM(result));
+        }).detach();
+        return;
+    }
     case RemoteUnlock: {
         bool enable = !model.remoteUnlock;
         serviceBusy = true;

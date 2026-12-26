@@ -14,6 +14,7 @@ enum class ServiceStartStatus {
     AlreadyRunning,
     Started,
     InProgress,
+    SwitchedOff, // turned off with the server switch; only the switch starts it again
     Cancelled,
     Failed,
 };
@@ -26,6 +27,7 @@ bool syncInputDesktop();
 bool triggerRemoteSas();
 bool serviceInstalled();
 bool serviceManaged();
+bool serviceIsSwitchedOff();
 ServiceChildExit lastServiceChildExit();
 int installService();
 int uninstallService();

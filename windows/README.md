@@ -18,11 +18,21 @@ Existing settings, service, installation directory and executable retain their C
 - **Password (required)**: Set a remote password via the hub window footer (`Set password` / `비밀번호 설정`) or `cokacremote password` before connecting remotely.
 - **Remote Unlock (optional)**: Runs as a normal logged-in user app by default. Enable the opt-in **Remote unlock** checkbox in the panel if you need remote access to UAC prompts and the Windows Lock Screen (`Ctrl+Alt+Del` / `SendSAS`).
 
+## Turn the server on or off
+
+The switch next to **Host · Share this PC** in the app window, and **Turn Server Off…** / **Turn Server On** (`서버 끄기…` / `서버 켜기`) in the tray menu, control the server. The app window and the tray icon stay available while the server is off.
+
+- Turning it off ends every remote session. Nobody can connect with RCTailRemote until the server is turned on again at this PC, so do not turn it off remotely unless someone can reach the PC.
+- It stays off after a restart, an update, or opening the app again.
+- With **Remote unlock** on, the server is the `CokacRemote` Windows service, and Windows asks for administrator approval. Off means the service is stopped and set to manual start; on sets it back to automatic. Without Remote unlock, no approval is needed.
+- Quitting from the tray menu is different. With Remote unlock on, **Quit (server stays on)** closes only the tray icon. Without it, **Quit (also stops the server)** stops the server until the app starts again.
+- `cokacremote start` turns the server on. `cokacremote stop` stops it and closes the tray, but does not keep it off: it starts again at the next login or app start.
+
 ## Windows CLI
 
 ```powershell
-cokacremote start [--headless]      # Start host in background
-cokacremote stop                    # Stop host
+cokacremote start [--headless]      # Start host in background (also turns the server switch on)
+cokacremote stop                    # Stop host until the next login or app start
 cokacremote status                  # Show URL, displays, active sessions, peers
 cokacremote url                     # Print Tailscale HTTPS URL
 cokacremote password                # Set or change remote password (Argon2id)

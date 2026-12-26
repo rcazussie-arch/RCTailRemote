@@ -60,7 +60,8 @@ inline std::wstring peerFeedbackKey(const Peer &p) {
     return !p.dns.empty() ? p.dns : tv::i18n::toWide(p.id);
 }
 extern int scrollY;
-extern bool busy, settingsBusy, serviceBusy;
+extern bool busy, settingsBusy, serviceBusy, serverBusy;
+inline bool serverIsOff() { return model.server == tv::ServerState::Off; }
 extern int width, height;
 extern std::optional<QrCode> qr;
 

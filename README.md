@@ -72,6 +72,8 @@ cokacremote stop                   # Stop the host
 
 The host starts when you log in, so a Mac that has just restarted can be reached only after someone has logged in at its keyboard. A Mac that is merely locked can be reached and unlocked remotely.
 
+On Windows, the app window and the tray menu have a switch that turns the server off and keeps it off, also after a restart. See [windows/README.md](windows/README.md#turn-the-server-on-or-off).
+
 ## Platform support
 
 RCTailRemote supports **macOS** (Apple Silicon, macOS 13.0 or later) and **Windows** (x64, Windows 10/11). See [windows/README.md](windows/README.md) for Windows build, installer, and CLI details. The device you connect from can be anything with a browser and Tailscale, including Windows, macOS, Linux, iOS and Android.

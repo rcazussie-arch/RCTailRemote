@@ -94,8 +94,9 @@ constexpr uint32_t kWinErrServiceNotActive = 1062u;
 constexpr uint32_t kWinErrServiceMarkedForDelete = 1072u;
 constexpr uint32_t kWinErrTimeout = 1460u;
 
+// keepOff: the server was switched off before this install or update; configure the service but do not start it.
 template <typename Ops>
-uint32_t runInstallServiceFlow(Ops& ops) {
+uint32_t runInstallServiceFlow(Ops& ops, bool keepOff = false) {
     if (uint32_t err = ops.openScm()) {
         return packSetupError(SetupStage::ServiceOpenScm, err);
     }
@@ -160,6 +161,8 @@ uint32_t runInstallServiceFlow(Ops& ops) {
             return packSetupError(SetupStage::ServiceStart, kWinErrTimeout);
         }
     }
+
+    if (keepOff && st.currentState == kSvcStopped) return 0;
 
     if (st.currentState != kSvcStartPending && st.currentState != kSvcContinuePending) {
         const uint32_t startErr = ops.startService();

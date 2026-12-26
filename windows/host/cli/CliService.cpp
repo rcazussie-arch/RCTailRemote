@@ -1,4 +1,5 @@
 #include "CliInternal.h"
+#include "ServerControl.h"
 #include "Service.h"
 #include "Tailnet.h"
 #include "WinFs.h"
@@ -121,6 +122,15 @@ int runStart() {
     auto exe = fs::join(executableDirectory(), L"CokacRemote.exe");
     if (!fs::exists(exe)) {
         return fail("Could not locate CokacRemote.exe");
+    }
+    // An explicit start also turns the server switch back on.
+    if (serverSwitchedOff()) {
+        const auto result = switchServer(true, nullptr);
+        if (result != ServerSwitchResult::Done) {
+            return fail(result == ServerSwitchResult::Cancelled
+                ? "Administrator approval was cancelled while turning the server on."
+                : "Could not turn the RCTailRemote server on.");
+        }
     }
     if (serviceManaged()) {
         auto sr = ensureServiceRunning(true);

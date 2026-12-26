@@ -17,7 +17,7 @@ static void drawControl(int id) {
 
     if (id == SectionLabel || id == HostLabel || id == HintLabel ||
         id == DirectTitle || id == DirectSubtitle || id == NoInterface ||
-        id == PeersTitle || id == EmptyLabel) {
+        id == PeersTitle || id == EmptyLabel || id == ServerLabel) {
         IDWriteTextFormat *fmt = id == HostLabel || id == DirectTitle         ? fmtHost.Get()
                                  : id == SectionLabel || id == PeersTitle    ? fmtMedium.Get()
                                  : id == DirectSubtitle || id == NoInterface ? fmtSmall.Get()
@@ -27,7 +27,8 @@ static void drawControl(int id) {
         COLORREF col = id == HostLabel || id == DirectTitle ? ink
                        : isErrHint                                                         ? warnOrange
                                                                                            : muted;
-        drawText(controls[id].text, fmt, 0.0f, 0.0f, float(bw), float(bh), col);
+        drawText(controls[id].text, fmt, 0.0f, 0.0f, float(bw), float(bh), col,
+                 id == ServerLabel ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_LEADING);
     } else if (id == TabTailscale || id == TabDirect) {
         bool isTs = (id == TabTailscale);
         bool selected = (isTs && shareTab == ShareTab::Tailscale) || (!isTs && shareTab == ShareTab::Direct);
@@ -49,6 +50,8 @@ static void drawControl(int id) {
                            dotBr.Get());
         drawText(label, tf, startX + dotD + gap, 0.0f, float(bw) - (startX + dotD + gap), float(bh),
                  selected ? ink : muted);
+    } else if (id == ServerSwitch) {
+        drawToggleSwitch(0.0f, 0.0f, float(bw), float(bh), tv::serverWantedOn(model.server) ? 1.0f : 0.0f, hot, enabled);
     } else if (id == DirToggle) {
         drawToggleSwitch(0.0f, 0.0f, float(bw), float(bh), toggleAnim, hot, enabled);
     } else if (id == DirPortPill) {
@@ -186,7 +189,7 @@ static void drawControl(int id) {
         }
         // Orange until a password exists: remote access is refused without one.
         drawText(controls[id].text, fmtSmall.Get(), pxf(6.0f), 0.0f, float(bw) - pxf(12.0f), float(bh),
-                 !model.passwordSet ? warnOrange : hot ? ink : muted);
+                 !enabled ? line : !model.passwordSet ? warnOrange : hot ? ink : muted);
     } else if (id == Login || id == RemoteUnlock) {
         bool checked = id == Login ? model.login : model.remoteUnlock;
         float cbSize = pxf(15.0f);
@@ -597,7 +600,7 @@ void paint() {
         fillRoundRect(pxf(20.0f), pxf(float(deviceTop())), pxf(float(width - 40)),
                       pxf(float(devicesCardHeight())), pxf(14.0f), card, line, borderAlpha);
 
-        drawControl(SectionLabel);
+        for (int id : {SectionLabel, ServerLabel, ServerSwitch}) drawControl(id);
         rt->SetTransform(D2D1::Matrix3x2F::Identity());
         rt->PushAxisAlignedClip(D2D1::RectF(0, float(px(82)-scrollY), float(client.right),
                                             pxf(82 + cardH)-scrollY), D2D1_ANTIALIAS_MODE_ALIASED);

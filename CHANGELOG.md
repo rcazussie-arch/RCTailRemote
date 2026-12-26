@@ -3,6 +3,12 @@
 All notable changes are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## Unreleased
+
+- **Windows: server switch** — The app window and the tray menu show whether the server is on and can turn it on or off, with and without Remote unlock. Turning it off asks first, because remote sessions end and nobody can connect until it is turned on again at that PC. It stays off after a restart, an update, or opening the app again. With Remote unlock on, Windows asks for administrator approval. The switch is not part of the HTTP API.
+- **Windows: clearer Quit** — The tray menu now says whether quitting also stops the server.
+- `cokacremote start` turns the switch back on. `cokacremote stop` still stops the server only for now.
+
 ## RCTailRemote 1.4.11 (2026-12-26)
 
 - **Smoother video** — The viewer adjusts its video buffer from receiver statistics, resets it after a reconnect and restores a safe buffer when frames drop. Dragging has less delay.

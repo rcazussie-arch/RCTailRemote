@@ -6,6 +6,7 @@
 #include "Host.h"
 #include "I18n.h"
 #include "Json.h"
+#include "ServerControl.h"
 #include "Service.h"
 #include "SettingsStore.h"
 #include "Tailnet.h"
@@ -36,7 +37,16 @@ HANDLE stopEvent = nullptr;
 NOTIFYICONDATAW icon{sizeof(icon)};
 constexpr UINT tray = WM_APP + 1;
 constexpr UINT msgStartupWarning = WM_APP + 2;
+static_assert(tv::kTrayServerSwitchMsg == WM_APP + 3);
+constexpr UINT msgHostExited = WM_APP + 4;
+constexpr UINT msgServerSwitchDone = WM_APP + 5;
 UINT taskbarCreatedMsg = 0;
+
+// The server when it runs inside this tray (normal mode); null in service mode.
+tv::UserHost* userHost = nullptr;
+bool hostStartedBySwitch = false;
+bool serverSwitchBusy = false;
+int trayResult = 0;
 
 std::mutex startupWarningMutex;
 std::wstring startupWarningText;
@@ -173,6 +183,38 @@ void panel(const wchar_t* params) {
     ShellExecuteW(nullptr, L"open", app.c_str(), fullParams.c_str(), nullptr, SW_SHOWNORMAL);
 }
 
+tv::ServerState trayServerState() {
+    return tv::queryServerState(userHost ? userHost->running() : isServiceHostRunning());
+}
+
+void toggleServerFromTray(HWND window, const std::string& lang, bool on) {
+    if (serverSwitchBusy) return;
+    serverSwitchBusy = true;
+    if (!on && !tv::confirmServerOff(window, lang)) {
+        serverSwitchBusy = false;
+        return;
+    }
+    if (!IsWindow(window)) return;
+    std::thread([window, on] {
+        const auto result = tv::switchServer(on, window);
+        PostMessageW(window, msgServerSwitchDone, on ? 1 : 0, static_cast<LPARAM>(result));
+    }).detach();
+}
+
+void onUserHostExited(HWND window) {
+    if (!userHost || userHost->reap() != tv::UserHost::Exit::Unexpected) return;
+    if (userHost->failed()) {
+        const std::wstring text = tv::i18n::toWide(userHost->error());
+        OutputDebugStringW(text.c_str());
+        // Started with the switch: keep the tray so it can be tried again.
+        if (hostStartedBySwitch) tv::setUserServerSwitchedOff(true);
+        MessageBoxW(nullptr, text.c_str(), L"RCTailRemote", MB_ICONERROR);
+        if (hostStartedBySwitch) return;
+        trayResult = 1;
+    }
+    PostMessageW(window, WM_CLOSE, 0, 0);
+}
+
 LRESULT CALLBACK messages(HWND window, UINT msg, WPARAM w, LPARAM l) {
     if (taskbarCreatedMsg && msg == taskbarCreatedMsg) {
         Shell_NotifyIconW(NIM_ADD, &icon);
@@ -190,6 +232,26 @@ LRESULT CALLBACK messages(HWND window, UINT msg, WPARAM w, LPARAM l) {
         }
         return 0;
     }
+    if (msg == tv::kTrayServerSwitchMsg) {
+        if (userHost && !quitting) {
+            hostStartedBySwitch = true;
+            userHost->setWanted(!tv::userServerSwitchedOff());
+        }
+        return 0;
+    }
+    if (msg == msgHostExited) {
+        if (!quitting) onUserHostExited(window);
+        return 0;
+    }
+    if (msg == msgServerSwitchDone) {
+        serverSwitchBusy = false;
+        if (static_cast<tv::ServerSwitchResult>(l) == tv::ServerSwitchResult::Failed && !quitting) {
+            MessageBoxW(window, tv::i18n::tr(tv::resolvedLanguage(),
+                        w ? tv::i18n::Key::ErrServerOn : tv::i18n::Key::ErrServerOff).c_str(),
+                        L"RCTailRemote", MB_ICONWARNING);
+        }
+        return 0;
+    }
     if (msg == tray && l == WM_LBUTTONUP) { panel(); return 0; }
     if (msg == tray && l == WM_RBUTTONUP) {
         auto lang = tv::resolvedLanguage();
@@ -197,11 +259,21 @@ LRESULT CALLBACK messages(HWND window, UINT msg, WPARAM w, LPARAM l) {
         const bool capsIme = tv::capsLockSwitchesIme();
         HMENU menu = CreatePopupMenu();
         AppendMenuW(menu, MF_STRING, 1, tv::i18n::tr(lang, tv::i18n::Key::TrayOpen).c_str());
+        const auto server = trayServerState();
+        const bool serverOn = tv::serverWantedOn(server);
+        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, tv::i18n::tr(lang, tv::serverStateKey(server)).c_str());
+        AppendMenuW(menu, MF_STRING | (serverSwitchBusy ? MF_GRAYED : MF_ENABLED), 6,
+                    tv::i18n::tr(lang, serverOn ? tv::i18n::Key::ServerTurnOff : tv::i18n::Key::ServerTurnOn).c_str());
+        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(menu, MF_STRING, 4, isKo ? L"접속 기록 열기" : L"Open Access Log");
         AppendMenuW(menu, MF_STRING | (capsIme ? MF_CHECKED : MF_UNCHECKED), 5,
                     isKo ? L"Caps Lock으로 한/영 전환" : L"Caps Lock -> Hangul/Eng (IME)");
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(menu, MF_STRING, 2, tv::i18n::tr(lang, tv::i18n::Key::TrayQuit).c_str());
+        // Say what quitting does to the server: the service keeps it running, this process does not.
+        AppendMenuW(menu, MF_STRING, 2, tv::i18n::tr(lang, !serverOn ? tv::i18n::Key::TrayQuit
+                                                         : userHost  ? tv::i18n::Key::TrayQuitStopsServer
+                                                                     : tv::i18n::Key::TrayQuitKeepsServer).c_str());
         POINT pt{}; GetCursorPos(&pt); SetForegroundWindow(window);
         auto choice = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, window, nullptr);
         DestroyMenu(menu);
@@ -220,6 +292,7 @@ LRESULT CALLBACK messages(HWND window, UINT msg, WPARAM w, LPARAM l) {
         if (choice == 5) {
             tv::setCapsLockSwitchesIme(!capsIme);
         }
+        if (choice == 6 && IsWindow(window)) toggleServerFromTray(window, lang, !serverOn);
         if (choice == 2 && IsWindow(window)) DestroyWindow(window);
         return 0;
     }
@@ -277,6 +350,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int show) {
     if (arg == L"--uninstall-service") return tv::uninstallService();
     if (arg == L"--start-service") return tv::startService();
     if (arg == L"--request-start-service") return tv::requestStartService();
+    if (arg == L"--server-on") return tv::runServerSwitchHelper(true);
+    if (arg == L"--server-off") return tv::runServerSwitchHelper(false);
     if (arg == L"--host") {
         tv::allowHighTimerResolution();
         HANDLE single = CreateMutexW(nullptr, FALSE, L"Global\\CokacRemote.Host");
@@ -337,23 +412,21 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int show) {
     wcscpy_s(icon.szTip,L"RCTailRemote");
     Shell_NotifyIconW(NIM_ADD, &icon);
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    int result = 0;
-    std::thread host;
     std::thread bridge;
     if (serviceMode) bridge = std::thread(tv::runWgcTrayBridgeServer, std::cref(quitting));
+    std::unique_ptr<tv::UserHost> hostOwner;
     if (!serviceMode) {
-        host = std::thread([&]{
-            RoInitialize(RO_INIT_MULTITHREADED);
-            std::string err;
-            if (!tv::serve(false, quitting, nullptr, nullptr, nullptr, &err)) {
-                std::wstring text = tv::i18n::toWide(err);
-                OutputDebugStringW(text.c_str());
-                MessageBoxW(nullptr, text.c_str(), L"RCTailRemote", MB_ICONERROR);
-                result = 1;
-            }
-            PostMessageW(window,WM_CLOSE,0,0);
-            RoUninitialize();
-        });
+        hostOwner = std::make_unique<tv::UserHost>(
+            [](std::atomic_bool& stop, std::string& err) {
+                RoInitialize(RO_INIT_MULTITHREADED);
+                const bool ok = tv::serve(false, stop, nullptr, nullptr, nullptr, &err);
+                RoUninitialize();
+                return ok;
+            },
+            [window] { PostMessageW(window, msgHostExited, 0, 0); });
+        userHost = hostOwner.get();
+        // Switched off earlier: the tray stays available, the server does not start.
+        if (!tv::userServerSwitchedOff()) userHost->setWanted(true);
     }
     std::thread serviceStartup;
     const bool openPanel = (arg != L"--tray");
@@ -364,6 +437,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int show) {
             if (managedService && !quitting) {
                 auto sr = tv::ensureServiceRunning(openPanel, &quitting);
                 if (sr.status == tv::ServiceStartStatus::InProgress ||
+                    sr.status == tv::ServiceStartStatus::SwitchedOff ||
                     sr.status == tv::ServiceStartStatus::Cancelled ||
                     sr.status == tv::ServiceStartStatus::Failed) {
                     waitHost = false;
@@ -392,12 +466,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int show) {
     if (stopEvent) SetEvent(stopEvent);
     if (serviceStartup.joinable()) serviceStartup.join();
     if (bridge.joinable()) bridge.join();
-    if (host.joinable()) host.join();
+    if (userHost) userHost->shutdown();
+    userHost = nullptr;
     if (stopEvent) {
         CloseHandle(stopEvent);
         stopEvent = nullptr;
     }
     CloseHandle(traySingle);
     if (hostSingle) CloseHandle(hostSingle);
-    return result;
+    return trayResult;
 }

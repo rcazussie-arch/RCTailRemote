@@ -40,12 +40,12 @@ bool isPeerConnecting(const std::wstring &dns) {
     return it != connectingPeers.end() && GetTickCount64() < it->second;
 }
 int scrollY = 0;
-bool busy = false, settingsBusy = false, serviceBusy = false;
+bool busy = false, settingsBusy = false, serviceBusy = false, serverBusy = false;
 int width = 520, height = 434;
 std::optional<QrCode> qr;
 
 static std::vector<int> focusOrder() {
-    std::vector<int> order{TabTailscale, TabDirect, WinMinBtn, WinCloseBtn, Copy, TsOpenConsole,
+    std::vector<int> order{TabTailscale, TabDirect, WinMinBtn, WinCloseBtn, ServerSwitch, Copy, TsOpenConsole,
                            TsCopyAiBtn, DirPortPill, DirToggle, DirCopyAiBtn, DirAddrCombo, DirCopyBtn, DirResetBtn};
     for (int id = FirstPeer; id < int(controls.size()); ++id) order.push_back(id);
     order.insert(order.end(), {FooterVersion, FooterPassword, RemoteUnlock, Login});
@@ -143,6 +143,7 @@ static LRESULT onCreate(HWND w) {
     hasFetched = false;
     fonts();
     model.remoteUnlock = serviceInstalled();
+    model.server = panel::serverState(false);
     render(true);
     SetTimer(w, 1, 2000, nullptr);
     SetTimer(w, 3, 8000, nullptr);

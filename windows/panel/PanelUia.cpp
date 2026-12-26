@@ -6,7 +6,7 @@ namespace panel_ui {
 namespace {
 
 std::vector<int> visibleInteractiveIds() {
-    std::vector<int> ids{TabTailscale, TabDirect, WinMinBtn, WinCloseBtn, Copy, TsOpenConsole,
+    std::vector<int> ids{TabTailscale, TabDirect, WinMinBtn, WinCloseBtn, ServerSwitch, Copy, TsOpenConsole,
                          TsCopyAiBtn, DirPortPill, DirToggle, DirCopyAiBtn, DirAddrCombo, DirCopyBtn, DirResetBtn};
     for (int id = FirstPeer; id < int(controls.size()); ++id) ids.push_back(id);
     ids.insert(ids.end(), {FooterVersion, FooterPassword, RemoteUnlock, Login});
@@ -15,7 +15,7 @@ std::vector<int> visibleInteractiveIds() {
 }
 
 bool isToggleId(int id) {
-    return id == Login || id == RemoteUnlock || id == DirToggle;
+    return id == Login || id == RemoteUnlock || id == DirToggle || id == ServerSwitch;
 }
 
 int stablePeerRuntimeId(const std::wstring &dns) {
@@ -43,6 +43,7 @@ std::wstring automationIdFor(int id) {
     case FooterVersion: return L"FooterVersion";
     case FooterPassword: return L"FooterPassword";
     case RemoteUnlock:  return L"RemoteUnlock";
+    case ServerSwitch:  return L"ServerSwitch";
     case Login:         return L"Login";
     case WinMinBtn:     return L"WinMinBtn";
     case WinCloseBtn:   return L"WinCloseBtn";
@@ -61,6 +62,7 @@ std::wstring nameFor(int id) {
     case WinMinBtn:    return L"Minimize";
     case WinCloseBtn:  return L"Close";
     case DirToggle:    return T(tv::i18n::Key::DirectCardTitle);
+    case ServerSwitch: return T(tv::i18n::Key::ServerSwitchName);
     case DirResetBtn:  return T(tv::i18n::Key::DirectRotateTooltip);
     default: break;
     }
@@ -95,7 +97,7 @@ bool clippedControlClientRect(HWND hwnd, int id, RECT &out) {
     RECT client{};
     GetClientRect(hwnd, &client);
     RECT clip{0, px(kHeaderH), client.right, px(height - kFooterH)};
-    if (id < FirstPeer) {
+    if (id < FirstPeer && id != ServerSwitch) { // the switch sits above the card
         RECT cardClip{0, px(82) - scrollY, client.right, int(std::lround(pxf(82.0f + currentCardH))) - scrollY};
         if (!IntersectRect(&clip, &clip, &cardClip)) {
             SetRectEmpty(&out);
@@ -433,6 +435,7 @@ public:
         if (id < 0) return UIA_E_ELEMENTNOTAVAILABLE;
         bool on = (id == Login)        ? model.login
                 : (id == RemoteUnlock) ? model.remoteUnlock
+                : (id == ServerSwitch) ? tv::serverWantedOn(model.server)
                                        : model.directEnabled;
         *pRetVal = on ? ToggleState_On : ToggleState_Off;
         return S_OK;

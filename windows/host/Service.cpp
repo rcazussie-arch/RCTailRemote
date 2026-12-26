@@ -1,4 +1,5 @@
 #include "Service.h"
+#include "ServerControl.h"
 #include "SetupError.h"
 #include "media/DesktopSync.h"
 #include "Firewall.h"
@@ -296,14 +297,24 @@ bool queryServiceStatus(SC_HANDLE svc, SERVICE_STATUS_PROCESS& ssp) {
                                 reinterpret_cast<LPBYTE>(&ssp), sizeof(ssp), &needed) != FALSE;
 }
 
-bool isServiceDisabled(SC_HANDLE svc) {
+// SERVICE_NO_CHANGE when the configuration cannot be read.
+DWORD serviceStartType(SC_HANDLE svc) {
     DWORD cfgBytes = 0;
     QueryServiceConfigW(svc, nullptr, 0, &cfgBytes);
-    if (cfgBytes == 0) return false;
+    if (cfgBytes == 0) return SERVICE_NO_CHANGE;
     std::vector<BYTE> buf(cfgBytes);
     auto* cfg = reinterpret_cast<QUERY_SERVICE_CONFIGW*>(buf.data());
-    if (!QueryServiceConfigW(svc, cfg, cfgBytes, &cfgBytes)) return false;
-    return cfg->dwStartType == SERVICE_DISABLED;
+    if (!QueryServiceConfigW(svc, cfg, cfgBytes, &cfgBytes)) return SERVICE_NO_CHANGE;
+    return cfg->dwStartType;
+}
+
+bool isServiceDisabled(SC_HANDLE svc) {
+    return serviceStartType(svc) == SERVICE_DISABLED;
+}
+
+bool isServiceSwitchedOff(SC_HANDLE svc) {
+    SERVICE_STATUS_PROCESS ssp{};
+    return queryServiceStatus(svc, ssp) && serviceSwitchedOff(ssp.dwCurrentState, serviceStartType(svc));
 }
 
 bool isCancelled(const std::atomic_bool* cancel) {
@@ -449,6 +460,13 @@ bool serviceManaged() {
     return cfg->dwStartType != SERVICE_DISABLED;
 }
 
+bool serviceIsSwitchedOff() {
+    ScHandle scm{OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT)};
+    if (!scm) return false;
+    ScHandle svc{OpenServiceW(scm, kServiceName, SERVICE_QUERY_STATUS | SERVICE_QUERY_CONFIG)};
+    return svc && isServiceSwitchedOff(svc);
+}
+
 int installService() {
     const std::wstring exeDir = executableDirectory();
     const std::wstring exePath = fs::join(exeDir, L"CokacRemote.exe");
@@ -456,12 +474,15 @@ int installService() {
         std::fprintf(stderr, "Refusing to install service from an unprotected path.\n");
         return static_cast<int>(packSetupError(SetupStage::ServiceConfig, ERROR_ACCESS_DENIED));
     }
+    // An install or update must not turn a switched-off server back on.
+    const bool keepOff = serviceInstalled() ? serviceIsSwitchedOff() : userServerSwitchedOff();
     stopUserHost();
     ensureFirewallRules(exePath);
     std::wstring binPath = L"\"" + exePath + L"\" --service";
 
     struct WinScmOps {
         const std::wstring& binPath;
+        const DWORD startType;
         ScHandle scm;
         ScHandle svc;
 
@@ -480,13 +501,13 @@ int installService() {
         uint32_t createService() {
             svc.h = CreateServiceW(
                 scm, kServiceName, kServiceDisplay, SERVICE_ALL_ACCESS,
-                SERVICE_WIN32_OWN_PROCESS, SERVICE_AUTO_START, SERVICE_ERROR_NORMAL,
+                SERVICE_WIN32_OWN_PROCESS, startType, SERVICE_ERROR_NORMAL,
                 binPath.c_str(), nullptr, nullptr, kServiceDeps, nullptr, nullptr);
             return svc ? 0u : lastErr();
         }
         uint32_t changeConfig() {
             return ChangeServiceConfigW(
-                       svc, SERVICE_WIN32_OWN_PROCESS, SERVICE_AUTO_START, SERVICE_ERROR_NORMAL,
+                       svc, SERVICE_WIN32_OWN_PROCESS, startType, SERVICE_ERROR_NORMAL,
                        binPath.c_str(), nullptr, nullptr, kServiceDeps, nullptr, nullptr, kServiceDisplay)
                        ? 0u
                        : lastErr();
@@ -518,9 +539,9 @@ int installService() {
             return StartServiceW(svc, 0, nullptr) ? 0u : lastErr();
         }
         void sleepMs(uint32_t ms) { Sleep(ms); }
-    } ops{binPath, {}, {}};
+    } ops{binPath, static_cast<DWORD>(keepOff ? SERVICE_DEMAND_START : SERVICE_AUTO_START), {}, {}};
 
-    return static_cast<int>(runInstallServiceFlow(ops));
+    return static_cast<int>(runInstallServiceFlow(ops, keepOff));
 }
 
 int uninstallService() {
@@ -570,6 +591,7 @@ int startService() {
         if (state == SERVICE_RUNNING) return 0;
     }
 
+    if (isServiceSwitchedOff(svc)) return 7;
     if (state != SERVICE_START_PENDING && state != SERVICE_CONTINUE_PENDING) {
         if (!StartServiceW(svc, 0, nullptr) && GetLastError() != ERROR_SERVICE_ALREADY_RUNNING) {
             return 3;
@@ -633,6 +655,9 @@ ServiceStartResult ensureServiceRunning(bool allowElevation, const std::atomic_b
     if (canQueryConfig && isServiceDisabled(svc)) {
         return {ServiceStartStatus::NotManaged, ""};
     }
+    if (canQueryConfig && isServiceSwitchedOff(svc)) {
+        return {ServiceStartStatus::SwitchedOff, ""};
+    }
 
     WinHandle startGuard{CreateMutexW(nullptr, FALSE, L"Local\\CokacRemote.ServiceStart")};
     ScopedMutexLock startLock;
@@ -670,6 +695,11 @@ ServiceStartResult ensureServiceRunning(bool allowElevation, const std::atomic_b
         if (state == SERVICE_RUNNING) {
             return {ServiceStartStatus::AlreadyRunning, ""};
         }
+    }
+
+    // Checked again: the switch may have been used while this call was waiting.
+    if (canQueryConfig && isServiceSwitchedOff(svc)) {
+        return {ServiceStartStatus::SwitchedOff, ""};
     }
 
     bool needElevation = !canStart;

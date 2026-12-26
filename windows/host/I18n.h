@@ -126,6 +126,23 @@ enum class Key {
     TimeHourAgoFmt,
     TimeDayAgoFmt,
 
+    // Server on/off switch (panel and tray)
+    TrayQuitKeepsServer,
+    TrayQuitStopsServer,
+    ServerOn,
+    ServerOff,
+    ServerStarting,
+    ServerStopping,
+    ServerTurnOn,
+    ServerTurnOff,
+    ServerSwitchName,
+    ServerOffHint,
+    ServerOffDevices,
+    ServerOffConfirmTitle,
+    ServerOffConfirmBody,
+    ErrServerOn,
+    ErrServerOff,
+
     // English-only technical errors (non-English tables omit these and fall back to kEn)
     DirectStatusNoInterface,
     DevicesLoadFailed,

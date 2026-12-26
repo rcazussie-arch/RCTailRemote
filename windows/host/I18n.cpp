@@ -145,6 +145,21 @@ constexpr char kEnBlob[] =
     "{n}m ago\0"
     "{n}h ago\0"
     "{n}d ago\0"
+    "Quit (server stays on)\0"
+    "Quit (also stops the server)\0"
+    "Server on\0"
+    "Server off\0"
+    "Server starting…\0"
+    "Server stopping…\0"
+    "Turn Server On\0"
+    "Turn Server Off…\0"
+    "Server\0"
+    "Remote access is off until you turn the server on.\0"
+    "Turn the server on to see other computers.\0"
+    "Turn the server off?\0"
+    "Remote sessions will be disconnected.\n\nUntil the server is turned on again at this PC, no one can connect with RCTailRemote. It stays off after a restart.\n\nTurn the server off?\0"
+    "Could not turn the server on. Approve the administrator prompt and try again.\0"
+    "Could not turn the server off. Approve the administrator prompt and try again.\0"
     "Enabled, but no active network connection was found.\0"
     "Could not load devices. Press F5 to try again.\0"
     "The clipboard is busy. Please try again.\0"
@@ -251,7 +266,22 @@ constexpr char kZhHansBlob[] =
     "刚刚\0"
     "{n} 分钟前\0"
     "{n} 小时前\0"
-    "{n} 天前\0";
+    "{n} 天前\0"
+    "退出（服务器保持开启）\0"
+    "退出（同时停止服务器）\0"
+    "服务器已开启\0"
+    "服务器已关闭\0"
+    "服务器正在启动…\0"
+    "服务器正在停止…\0"
+    "开启服务器\0"
+    "关闭服务器…\0"
+    "服务器\0"
+    "服务器关闭期间无法远程访问此电脑。\0"
+    "开启服务器后可查看其他电脑。\0"
+    "要关闭服务器吗？\0"
+    "远程会话将会断开。\n\n在此电脑上重新开启服务器之前，任何人都无法通过 RCTailRemote 连接。重启后仍保持关闭。\n\n要关闭服务器吗？\0"
+    "无法开启服务器。请批准管理员提示后重试。\0"
+    "无法关闭服务器。请批准管理员提示后重试。\0";
 
 constexpr char kZhHantBlob[] =
     "RCTailRemote\0"
@@ -345,7 +375,22 @@ constexpr char kZhHantBlob[] =
     "剛剛\0"
     "{n} 分鐘前\0"
     "{n} 小時前\0"
-    "{n} 天前\0";
+    "{n} 天前\0"
+    "結束（伺服器保持開啟）\0"
+    "結束（同時停止伺服器）\0"
+    "伺服器已開啟\0"
+    "伺服器已關閉\0"
+    "伺服器正在啟動…\0"
+    "伺服器正在停止…\0"
+    "開啟伺服器\0"
+    "關閉伺服器…\0"
+    "伺服器\0"
+    "伺服器關閉期間無法遠端存取此電腦。\0"
+    "開啟伺服器後可查看其他電腦。\0"
+    "要關閉伺服器嗎？\0"
+    "遠端工作階段將會中斷。\n\n在此電腦上重新開啟伺服器之前，任何人都無法透過 RCTailRemote 連線。重新啟動後仍保持關閉。\n\n要關閉伺服器嗎？\0"
+    "無法開啟伺服器。請核准系統管理員提示後再試一次。\0"
+    "無法關閉伺服器。請核准系統管理員提示後再試一次。\0";
 
 constexpr char kJaBlob[] =
     "RCTailRemote\0"
@@ -439,7 +484,22 @@ constexpr char kJaBlob[] =
     "たった今\0"
     "{n}分前\0"
     "{n}時間前\0"
-    "{n}日前\0";
+    "{n}日前\0"
+    "終了（サーバーは動作を継続）\0"
+    "終了（サーバーも停止）\0"
+    "サーバー オン\0"
+    "サーバー オフ\0"
+    "サーバーを起動中…\0"
+    "サーバーを停止中…\0"
+    "サーバーをオンにする\0"
+    "サーバーをオフにする…\0"
+    "サーバー\0"
+    "サーバーをオンにするまでリモート接続できません。\0"
+    "他の PC を表示するにはサーバーをオンにしてください。\0"
+    "サーバーをオフにしますか？\0"
+    "リモート接続は切断されます。\n\nこの PC でサーバーを再びオンにするまで、RCTailRemote では接続できません。再起動後もオフのままです。\n\nサーバーをオフにしますか？\0"
+    "サーバーをオンにできませんでした。管理者の確認画面で許可して、もう一度お試しください。\0"
+    "サーバーをオフにできませんでした。管理者の確認画面で許可して、もう一度お試しください。\0";
 
 constexpr char kKoBlob[] =
     "RCTailRemote\0"
@@ -533,7 +593,22 @@ constexpr char kKoBlob[] =
     "방금 전\0"
     "{n}분 전\0"
     "{n}시간 전\0"
-    "{n}일 전\0";
+    "{n}일 전\0"
+    "트레이 종료 (서버는 계속 켜짐)\0"
+    "종료 (서버도 꺼짐)\0"
+    "서버 켜짐\0"
+    "서버 꺼짐\0"
+    "서버 켜는 중…\0"
+    "서버 끄는 중…\0"
+    "서버 켜기\0"
+    "서버 끄기…\0"
+    "서버\0"
+    "서버를 켜기 전에는 원격으로 접속할 수 없습니다.\0"
+    "다른 컴퓨터를 보려면 서버를 켜세요.\0"
+    "서버를 끌까요?\0"
+    "원격 접속 중이면 연결이 끊깁니다.\n\n이 PC에서 서버를 다시 켜기 전에는 RCTailRemote로 들어올 수 없습니다. 재부팅해도 꺼진 상태가 유지됩니다.\n\n서버를 끌까요?\0"
+    "서버를 켜지 못했습니다. 관리자 권한 요청을 승인하고 다시 시도하세요.\0"
+    "서버를 끄지 못했습니다. 관리자 권한 요청을 승인하고 다시 시도하세요.\0";
 
 constexpr char kDeBlob[] =
     "RCTailRemote\0"
@@ -627,7 +702,22 @@ constexpr char kDeBlob[] =
     "gerade eben\0"
     "vor {n} Min.\0"
     "vor {n} Std.\0"
-    "vor {n} T.\0";
+    "vor {n} T.\0"
+    "Beenden (Server läuft weiter)\0"
+    "Beenden (stoppt auch den Server)\0"
+    "Server ein\0"
+    "Server aus\0"
+    "Server startet…\0"
+    "Server stoppt…\0"
+    "Server einschalten\0"
+    "Server ausschalten…\0"
+    "Server\0"
+    "Kein Fernzugriff, bis der Server eingeschaltet wird.\0"
+    "Server einschalten, um andere Computer zu sehen.\0"
+    "Server ausschalten?\0"
+    "Fernsitzungen werden getrennt.\n\nBis der Server an diesem PC wieder eingeschaltet wird, ist keine Verbindung über RCTailRemote möglich. Er bleibt auch nach einem Neustart aus.\n\nServer ausschalten?\0"
+    "Der Server konnte nicht eingeschaltet werden. Bestätigen Sie die Administratorabfrage und versuchen Sie es erneut.\0"
+    "Der Server konnte nicht ausgeschaltet werden. Bestätigen Sie die Administratorabfrage und versuchen Sie es erneut.\0";
 
 constexpr char kFrBlob[] =
     "RCTailRemote\0"
@@ -721,7 +811,22 @@ constexpr char kFrBlob[] =
     "à l’instant\0"
     "il y a {n} min\0"
     "il y a {n} h\0"
-    "il y a {n} j\0";
+    "il y a {n} j\0"
+    "Quitter (le serveur reste actif)\0"
+    "Quitter (arrête aussi le serveur)\0"
+    "Serveur activé\0"
+    "Serveur désactivé\0"
+    "Démarrage du serveur…\0"
+    "Arrêt du serveur…\0"
+    "Activer le serveur\0"
+    "Désactiver le serveur…\0"
+    "Serveur\0"
+    "Accès à distance impossible tant que le serveur est désactivé.\0"
+    "Activez le serveur pour voir les autres ordinateurs.\0"
+    "Désactiver le serveur ?\0"
+    "Les sessions à distance seront interrompues.\n\nPersonne ne pourra se connecter avec RCTailRemote tant que le serveur n’aura pas été réactivé sur ce PC. Il reste désactivé après un redémarrage.\n\nDésactiver le serveur ?\0"
+    "Impossible d’activer le serveur. Acceptez la demande d’administrateur et réessayez.\0"
+    "Impossible de désactiver le serveur. Acceptez la demande d’administrateur et réessayez.\0";
 
 constexpr char kEsBlob[] =
     "RCTailRemote\0"
@@ -815,7 +920,22 @@ constexpr char kEsBlob[] =
     "ahora mismo\0"
     "hace {n} min\0"
     "hace {n} h\0"
-    "hace {n} d\0";
+    "hace {n} d\0"
+    "Salir (el servidor sigue activo)\0"
+    "Salir (también detiene el servidor)\0"
+    "Servidor activado\0"
+    "Servidor desactivado\0"
+    "Iniciando el servidor…\0"
+    "Deteniendo el servidor…\0"
+    "Activar el servidor\0"
+    "Desactivar el servidor…\0"
+    "Servidor\0"
+    "Sin acceso remoto hasta que actives el servidor.\0"
+    "Activa el servidor para ver otros equipos.\0"
+    "¿Desactivar el servidor?\0"
+    "Las sesiones remotas se desconectarán.\n\nNadie podrá conectarse con RCTailRemote hasta que se vuelva a activar el servidor en este PC. Seguirá desactivado después de reiniciar.\n\n¿Desactivar el servidor?\0"
+    "No se pudo activar el servidor. Acepta la solicitud de administrador e inténtalo de nuevo.\0"
+    "No se pudo desactivar el servidor. Acepta la solicitud de administrador e inténtalo de nuevo.\0";
 
 constexpr char kPtBlob[] =
     "RCTailRemote\0"
@@ -909,7 +1029,22 @@ constexpr char kPtBlob[] =
     "agora\0"
     "há {n} min\0"
     "há {n} h\0"
-    "há {n} d\0";
+    "há {n} d\0"
+    "Sair (o servidor continua ligado)\0"
+    "Sair (também para o servidor)\0"
+    "Servidor ligado\0"
+    "Servidor desligado\0"
+    "Iniciando o servidor…\0"
+    "Parando o servidor…\0"
+    "Ligar o servidor\0"
+    "Desligar o servidor…\0"
+    "Servidor\0"
+    "Sem acesso remoto até você ligar o servidor.\0"
+    "Ligue o servidor para ver outros computadores.\0"
+    "Desligar o servidor?\0"
+    "As sessões remotas serão desconectadas.\n\nNinguém poderá se conectar com o RCTailRemote até que o servidor seja ligado novamente neste PC. Ele continua desligado após reiniciar.\n\nDesligar o servidor?\0"
+    "Não foi possível ligar o servidor. Aprove a solicitação de administrador e tente novamente.\0"
+    "Não foi possível desligar o servidor. Aprove a solicitação de administrador e tente novamente.\0";
 
 struct LocaleBlob {
     const char* data;
