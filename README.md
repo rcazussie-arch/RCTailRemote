@@ -47,8 +47,8 @@ open ~/Applications/CokacRemote.app
 
 ```powershell
 # Windows x64 (Visual Studio C++ Build Tools + Windows 10/11 SDK + Ninja/CMake)
-.\windows\build.ps1 -Architecture x64 -Version 1.4.10
-.\windows\release.ps1 -Architecture x64 -Version 1.4.10 -LocalTestSign -OutputDir .\dist\local-test
+.\windows\build.ps1 -Architecture x64 -Version 1.4.11
+.\windows\release.ps1 -Architecture x64 -Version 1.4.11 -LocalTestSign -OutputDir .\dist\local-test
 ```
 
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for signing and tests.

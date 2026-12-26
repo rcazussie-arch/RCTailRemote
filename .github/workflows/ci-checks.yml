@@ -214,7 +214,7 @@ jobs:
 
       - name: Build Windows host and unit tests
         shell: pwsh
-        run: .\windows\build.ps1 -Architecture x64 -Version 1.4.10 -Cache .\.build -UnitTests -HttpTests
+        run: .\windows\build.ps1 -Architecture x64 -Version 1.4.11 -Cache .\.build -UnitTests -HttpTests
 
       - name: Run Windows CTest suite
         shell: pwsh
@@ -228,7 +228,7 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'package'
-          .\windows\release.ps1 -LocalTestSign -SkipBuild -Version 1.4.10 -Cache .\.build -OutputDir $out
+          .\windows\release.ps1 -LocalTestSign -SkipBuild -Version 1.4.11 -Cache .\.build -OutputDir $out
           Expand-Archive (Join-Path $out '*.zip') (Join-Path $env:RUNNER_TEMP 'unpacked')
           $page = Get-Content -Raw (Join-Path $env:RUNNER_TEMP 'unpacked\RCTailRemote\Web\index.html')
           $expected = "https://github.com/rcazussie-arch/RCTailRemote/tree/$(git rev-parse HEAD)"

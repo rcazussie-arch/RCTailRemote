@@ -3,8 +3,10 @@
 All notable changes are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
-## RCTailRemote 1.4.10 (unreleased)
+## RCTailRemote 1.4.11 (unreleased)
 
+- **Smoother video** — The viewer adjusts its video buffer from receiver statistics, resets it after a reconnect and restores a safe buffer when frames drop. Dragging has less delay.
+- **Less work per frame** — The host prepares H.264 and HEVC packets with less CPU time.
 - **Mac** — Only the display name changed from CokacRemote to RCTailRemote.
 - **Windows** — Host shows the link for this PC. Remote lists other computers you can control.
 - The included `Connection-Guide.txt` covers both directions between Mac and Windows.
