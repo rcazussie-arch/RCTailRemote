@@ -59,14 +59,14 @@ Requires PowerShell, Visual Studio C++ Build Tools (2022 or newer), and Windows 
 
 ```powershell
 # Build host + all Windows C++ unit tests
-.\windows\build.ps1 -Architecture x64 -Version 1.4.11 -Cache .\.build -UnitTests
+.\windows\build.ps1 -Architecture x64 -Version 1.4.12 -Cache .\.build -UnitTests
 ctest --test-dir .\.build\build-x64 -C Release --output-on-failure
 
 # Local testing only
-.\windows\release.ps1 -Architecture x64 -Version 1.4.11 -Cache .\.build -LocalTestSign -OutputDir .\dist\local-test
+.\windows\release.ps1 -Architecture x64 -Version 1.4.12 -Cache .\.build -LocalTestSign -OutputDir .\dist\local-test
 
 # Public release with a CA-issued Windows code signing certificate
-.\windows\release.ps1 -Architecture x64 -Version 1.4.11 -Cache .\.build -SignThumbprint $env:SIGN_THUMBPRINT
+.\windows\release.ps1 -Architecture x64 -Version 1.4.12 -Cache .\.build -SignThumbprint $env:SIGN_THUMBPRINT
 ```
 
 Local test signing requires PowerShell 7.2 or later. Local test packages include `-local-test` in the filename. The temporary certificate is never added to the trusted root store. A test signature does not establish publisher trust on other PCs. Public releases require a trusted certificate in the current user’s personal store and a timestamp.
