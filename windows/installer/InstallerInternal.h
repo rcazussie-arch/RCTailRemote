@@ -83,7 +83,9 @@ inline DeferredUninstallCleanup buildDeferredUninstallCleanup(
         script += L"Start-Sleep -Milliseconds " + std::to_wstring(delayMs) + L"; ";
     }
     script +=
-        L"if ($env:TR_UNINSTALL_HOST) { Remove-Item -LiteralPath $env:TR_UNINSTALL_HOST -Force -ErrorAction SilentlyContinue }; "
+        L"for ($i = 0; $i -lt 20 -and $env:TR_UNINSTALL_HOST -and (Test-Path -LiteralPath $env:TR_UNINSTALL_HOST); $i++) { "
+        L"if ($i) { Start-Sleep -Milliseconds 500 }; "
+        L"Remove-Item -LiteralPath $env:TR_UNINSTALL_HOST -Force -ErrorAction SilentlyContinue }; "
         L"if ($env:TR_UNINSTALL_LEGACY) { Remove-Item -LiteralPath $env:TR_UNINSTALL_LEGACY -Force -ErrorAction SilentlyContinue }; "
         L"if ($env:TR_UNINSTALL_DIR) { try { [System.IO.Directory]::Delete($env:TR_UNINSTALL_DIR, $false) } catch {} }";
     DeferredUninstallCleanup out;
