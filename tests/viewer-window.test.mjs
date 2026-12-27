@@ -112,3 +112,41 @@ test('what the host copied is not sent back to it', async () => {
   await settle();
   assert.deepEqual(page.posts.map((p) => p[2].text), ['mine', 'from\nhost']);
 });
+
+test('the Mac viewer window hands keys to the host through the real input code', () => {
+  const source = readFileSync(new URL('../macos/Sources/RCTailRemote/UI/ViewerWindow.swift', import.meta.url), 'utf8');
+  const macScript = source.match(/static let bridge = """\n([\s\S]*?)\n    """/)[1];
+  const harness = createInputHarness({ getHost: () => ({ platform: 'macos' }) });
+  const posted = [];
+  const windowEvents = [];
+  let tick;
+  const stage = { focus() {}, dispatchEvent: (event) => harness.dispatchStageKey(event.type, { ...event }) };
+  const elements = { viewer: { hidden: false }, connection: { hidden: false }, panel: { open: false }, stage };
+  const context = {
+    window: {
+      webkit: { messageHandlers: { viewer: { postMessage: (m) => posted.push(m) } } },
+      dispatchEvent: (event) => windowEvents.push(event.type),
+    },
+    document: { getElementById: (id) => elements[id] ?? null, activeElement: stage },
+    KeyboardEvent: class {
+      constructor(type, init) { Object.assign(this, init, { type }); }
+      preventDefault() {}
+      getModifierState() { return false; }
+    },
+    Event: class { constructor(type) { this.type = type; } },
+    setInterval: (fn) => { tick = fn; },
+  };
+  vm.runInNewContext(macScript, context);
+  tick();
+  elements.connection.hidden = true;
+  tick();
+  tick();
+  assert.deepEqual(posted, [false, true]);
+  context.rcViewer.key('Tab', true, false, 8);
+  context.rcViewer.key('Tab', false, false, 8);
+  assert.deepEqual(harness.sent.filter((e) => e.type === 'key').map((e) => [e.action, e.code]), [
+    ['down', 'Tab'], ['up', 'Tab'],
+  ]);
+  context.rcViewer.release();
+  assert.deepEqual(windowEvents, ['blur']);
+});

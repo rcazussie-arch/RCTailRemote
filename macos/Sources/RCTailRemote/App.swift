@@ -632,6 +632,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         peerName: String,
         completion: @escaping @MainActor ((opened: Bool, focusedExisting: Bool)) -> Void
     ) {
+        let wasOpen = ViewerWindow.show(url: url, name: peerName) { [weak self] in
+            self?.openInBrowser(url, peerName: peerName) { _ in }
+        }
+        completion((true, wasOpen))
+    }
+
+    private func openInBrowser(
+        _ url: URL,
+        peerName: String,
+        completion: @escaping @MainActor ((opened: Bool, focusedExisting: Bool)) -> Void
+    ) {
         if focusExistingViewerWindow(peerName: peerName, host: url.host) {
             completion((true, true))
             return

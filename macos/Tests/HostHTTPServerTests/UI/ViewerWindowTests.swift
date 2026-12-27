@@ -1,0 +1,53 @@
+import CoreGraphics
+import XCTest
+@testable import RCTailRemote
+
+@MainActor
+final class ViewerWindowTests: XCTestCase {
+    private func press(_ keys: inout ViewerKeys, _ code: Int64, _ flags: CGEventFlags, down: Bool = true,
+                       isRepeat: Bool = false, armed: Bool = true) -> ViewerKeys.Outcome {
+        keys.route(keyCode: code, down: down, isRepeat: isRepeat, flags: flags, armed: armed)
+    }
+
+    func testSystemShortcutsGoToTheRemoteComputer() {
+        var keys = ViewerKeys()
+        XCTAssertEqual(press(&keys, 48, .maskCommand), .forward(code: "Tab", down: true, isRepeat: false, mods: 8))
+        XCTAssertEqual(press(&keys, 48, .maskCommand, isRepeat: true), .forward(code: "Tab", down: true, isRepeat: true, mods: 8))
+        // The release belongs to the press, also when Command came up first.
+        XCTAssertEqual(press(&keys, 48, [], down: false), .forward(code: "Tab", down: false, isRepeat: false, mods: 0))
+        XCTAssertEqual(press(&keys, 49, .maskCommand), .forward(code: "Space", down: true, isRepeat: false, mods: 8))
+        XCTAssertEqual(press(&keys, 21, [.maskCommand, .maskShift]), .forward(code: "Digit4", down: true, isRepeat: false, mods: 9))
+        XCTAssertEqual(press(&keys, 126, .maskControl), .forward(code: "ArrowUp", down: true, isRepeat: false, mods: 2))
+    }
+
+    func testOrdinaryKeysKeepTheirPath() {
+        var keys = ViewerKeys()
+        for (code, flags) in [(48, []), (49, []), (53, []), (12, []), (21, []), (126, []),
+                              (9, .maskCommand), (8, .maskCommand), (28, [.maskCommand, .maskAlternate])] as [(Int64, CGEventFlags)] {
+            XCTAssertEqual(press(&keys, code, flags), .pass)
+            XCTAssertEqual(press(&keys, code, flags, down: false), .pass)
+        }
+        XCTAssertEqual(press(&keys, 48, .maskCommand, armed: false), .pass)
+    }
+
+    func testLettingGoLeavesNoKeyDown() {
+        var keys = ViewerKeys()
+        _ = press(&keys, 48, .maskCommand)
+        keys.reset()
+        XCTAssertEqual(press(&keys, 48, .maskCommand, isRepeat: true), .swallow)
+        XCTAssertEqual(press(&keys, 48, [], down: false), .swallow)
+        XCTAssertEqual(press(&keys, 48, [], down: false), .pass)
+        let all: CGEventFlags = [.maskCommand, .maskShift, .maskControl, .maskAlternate]
+        XCTAssertEqual(press(&keys, 53, all), .release)
+        XCTAssertEqual(press(&keys, 53, all, down: false), .swallow)
+    }
+
+    func testTheWindowKeepsToOneHost() {
+        let host = URL(string: "https://mini.example.ts.net:7443/")
+        XCTAssertTrue(ViewerWindow.sameOrigin(host, URL(string: "https://MINI.example.ts.net:7443/a?b=1")))
+        XCTAssertTrue(ViewerWindow.sameOrigin(URL(string: "https://a.test"), URL(string: "https://a.test:443/")))
+        for other in ["http://mini.example.ts.net:7443/", "https://mini.example.ts.net/", "https://other.example.ts.net:7443/", "about:blank"] {
+            XCTAssertFalse(ViewerWindow.sameOrigin(host, URL(string: other)), other)
+        }
+    }
+}
