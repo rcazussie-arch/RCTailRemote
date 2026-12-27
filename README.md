@@ -33,6 +33,8 @@ Upstream's native iOS, Android and Steam apps are not expected to work with this
 
 For macOS there is also **[CokacRemote Viewer](https://github.com/kstost/cokactail-viewer)**, a small separate app that opens the host's web viewer in its own window and sends every key, including system shortcuts, to the remote desktop.
 
+On Windows, the RCTailRemote app does this itself since 1.4.13: **Connect** opens the remote screen in its own window, sends system shortcuts such as `Alt+Tab` and the Windows key to the host, and shares copied text both ways.
+
 ## Download
 
 Build locally using the instructions below or check [RCTailRemote releases](https://github.com/rcazussie-arch/RCTailRemote/releases). Packages marked local-test are self-signed for testing.
@@ -47,8 +49,8 @@ open ~/Applications/CokacRemote.app
 
 ```powershell
 # Windows x64 (Visual Studio C++ Build Tools + Windows 10/11 SDK + Ninja/CMake)
-.\windows\build.ps1 -Architecture x64 -Version 1.4.12
-.\windows\release.ps1 -Architecture x64 -Version 1.4.12 -LocalTestSign -OutputDir .\dist\local-test
+.\windows\build.ps1 -Architecture x64 -Version 1.4.13
+.\windows\release.ps1 -Architecture x64 -Version 1.4.13 -LocalTestSign -OutputDir .\dist\local-test
 ```
 
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for signing and tests.

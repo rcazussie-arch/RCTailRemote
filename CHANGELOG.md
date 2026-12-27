@@ -3,7 +3,7 @@
 All notable changes are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
-## Unreleased
+## RCTailRemote 1.4.13 (2026-12-27)
 
 - **Windows: system shortcuts go to the remote computer** — Connect now opens the remote screen in the app's own window instead of a browser window. While that screen is in front, the Windows key and its combinations, `Alt+Tab`, `Alt+Esc`, `Alt+Space`, `Alt+F4`, `Ctrl+Esc`, `Ctrl+Shift+Esc` and `Print Screen` are sent to the remote computer without full screen. `Ctrl+Alt+Shift+Win+Esc` gives the keyboard back and minimizes the window. The window's system menu can turn this off or open the browser instead. `Ctrl+Alt+Del` always stays on this PC. Without the Microsoft Edge WebView2 runtime the browser opens as before. It reaches the host directly, never through the PC's proxy setting. If no page opens within 20 seconds, the browser takes over; `%LOCALAPPDATA%\CokacRemote\viewer.log` then shows the step that failed. The window has its own sign-in and settings, so the host's password is asked once more. The host does not need this version.
 - **Windows: the clipboard is shared both ways without a paste key** — In the app's own window, text copied on this PC reaches the remote computer at once, or when you come back to the window, so its right-click and menu paste work too. Text that a password manager marks as private is not sent this way. The window's system menu can turn this off. Images and files still go with the paste key. The host does not need this version.

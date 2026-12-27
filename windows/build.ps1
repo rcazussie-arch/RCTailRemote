@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('x64')][string]$Architecture='x64',
-    [string]$Version='1.4.12',
+    [string]$Version='1.4.13',
     [string]$Cache=(Join-Path $env:LOCALAPPDATA 'CokacRemoteBuild'),
     [switch]$Tests,
     [switch]$UnitTests,
