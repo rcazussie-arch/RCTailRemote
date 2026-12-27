@@ -297,6 +297,7 @@ final class PlatformInputSession: NSObject {
                                       wheel1: wheelDelta(dy), wheel2: wheelDelta(dx), wheel3: 0) else { return }
             event.location = point
             event.flags = flags(from: message)
+            Self.markScreenZoom(event)
             postEvent(event)
 
         case "key":
@@ -426,6 +427,7 @@ final class PlatformInputSession: NSObject {
                 event.location = location
             }
             event.flags = flags(fromBits: Int(mods))
+            Self.markScreenZoom(event)
             postEvent(event)
 
         case .key(let down, let mods, let isRepeat, let code):
@@ -614,6 +616,26 @@ final class PlatformInputSession: NSObject {
     private func point(from message: [String: Any]) -> CGPoint? {
         guard let x = message["x"] as? Double, let y = message["y"] as? Double else { return nil }
         return point(normalizedX: x, normalizedY: y)
+    }
+
+    /// Accessibility Zoom acts on a mouse's own scroll events, never on posted ones, even with
+    /// its modifier keys held. macOS turns the former into a separate zoom event; do the same here.
+    nonisolated static func markScreenZoom(_ event: CGEvent, zoomModifiers: @autoclosure () -> CGEventFlags? = screenZoomModifiers()) {
+        // Settings are only read while a modifier is held.
+        guard !event.flags.isDisjoint(with: zoomModifierMask),
+              event.flags.intersection(zoomModifierMask) == zoomModifiers() else { return }
+        event.setIntegerValueField(CGEventField(rawValue: 55)!, value: 28) // kCGSEventTypeField, kCGSEventZoom
+    }
+
+    private nonisolated static let zoomModifierMask: CGEventFlags = [.maskShift, .maskControl, .maskAlternate, .maskCommand]
+
+    /// The keys for "Use scroll gesture with modifier keys to zoom", or nil while it is off.
+    nonisolated static func screenZoomModifiers(_ settings: UserDefaults? = UserDefaults(suiteName: "com.apple.universalaccess")) -> CGEventFlags? {
+        guard let settings, settings.bool(forKey: "closeViewScrollWheelToggle") else { return nil }
+        // Missing until someone picks another key than Control.
+        guard let saved = settings.object(forKey: "closeViewScrollWheelModifiersInt") as? Int else { return .maskControl }
+        let keys = CGEventFlags(rawValue: UInt64(truncatingIfNeeded: saved)).intersection(zoomModifierMask)
+        return keys.isEmpty ? nil : keys
     }
 
     private func wheelDelta(_ webDelta: Double) -> Int32 {

@@ -740,4 +740,41 @@ final class BinaryInputTests: XCTestCase {
         XCTAssertEqual(HardwareKeyEvent.usage(of: "F20"), .init(7, 0x6F))
         XCTAssertEqual(HardwareKeyEvent.usage(of: "MetaRight"), .init(7, 0xE7))
     }
+
+    /// The private type field: 22 scrolls, 28 zooms the screen.
+    private static let eventType = CGEventField(rawValue: 55)!
+
+    @MainActor
+    func testWheelZoomsOnlyWithExactlyTheZoomKeys() throws {
+        func type(_ flags: CGEventFlags, _ zoom: CGEventFlags?) throws -> Int64 {
+            let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2,
+                                              wheel1: 12, wheel2: 0, wheel3: 0))
+            event.flags = flags
+            PlatformInput.markScreenZoom(event, zoomModifiers: zoom)
+            XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1), 12)
+            XCTAssertEqual(event.flags.intersection(flags), flags)
+            return event.getIntegerValueField(Self.eventType)
+        }
+        XCTAssertEqual(try type(.maskControl, .maskControl), 28)
+        XCTAssertEqual(try type([.maskControl, .maskAlphaShift], .maskControl), 28)
+        XCTAssertEqual(try type(.maskAlternate, .maskAlternate), 28)
+        XCTAssertEqual(try type([], .maskControl), 22)
+        XCTAssertEqual(try type(.maskCommand, .maskControl), 22)
+        XCTAssertEqual(try type([.maskControl, .maskShift], .maskControl), 22)
+        XCTAssertEqual(try type(.maskControl, nil), 22)
+    }
+
+    @MainActor
+    func testScreenZoomKeysFollowTheSetting() throws {
+        let name = "ScreenZoomTests-\(UUID().uuidString)"
+        let settings = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { settings.removePersistentDomain(forName: name) }
+        XCTAssertNil(PlatformInput.screenZoomModifiers(settings))
+        settings.set(true, forKey: "closeViewScrollWheelToggle")
+        XCTAssertEqual(PlatformInput.screenZoomModifiers(settings), .maskControl)
+        settings.set(Int(CGEventFlags.maskAlternate.rawValue), forKey: "closeViewScrollWheelModifiersInt")
+        XCTAssertEqual(PlatformInput.screenZoomModifiers(settings), .maskAlternate)
+        settings.set(false, forKey: "closeViewScrollWheelToggle")
+        XCTAssertNil(PlatformInput.screenZoomModifiers(settings))
+    }
 }
