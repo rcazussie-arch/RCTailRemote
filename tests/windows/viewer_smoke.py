@@ -8,6 +8,7 @@ Changes proxy, hosts file and trusted certificates for a moment: for throwaway C
 import ctypes
 import functools
 import http.server
+import json
 import ssl
 import winreg
 import os
@@ -38,11 +39,21 @@ TEST_PAGE = b"""<!doctype html><title>viewer test</title>
 for (const type of ['keydown', 'keyup']) stage.addEventListener(type, (e) => {
   e.preventDefault(); fetch('/key?' + new URLSearchParams({type, code: e.code, meta: e.metaKey, alt: e.altKey, own: !e.isTrusted}));
 }); stage.focus();
+stage.addEventListener('keydown', (e) => { if (e.code === 'KeyA') navigator.clipboard.writeText('from the remote'); });
 </script>"""
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
-    seen, keys = [], []
+    seen, keys, clips = [], [], []
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if self.path == "/api/clipboard":
+            self.clips.append(json.loads(body)["text"])
+        self.send_response(200)
+        self.send_header("Content-Length", "2")
+        self.end_headers()
+        self.wfile.write(b"{}")
 
     def do_GET(self):
         url = urlsplit(self.path)
@@ -90,6 +101,40 @@ def open_viewer(exe, url):
     process = subprocess.Popen([exe, "--viewer", url])
     window = wait(lambda: user32.FindWindowW("RCTailRemote.Viewer", None), 15)
     return process, window
+
+
+kernel32 = ctypes.WinDLL("kernel32")
+kernel32.GlobalAlloc.restype = kernel32.GlobalLock.restype = ctypes.c_void_p
+kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+kernel32.GlobalLock.argtypes = kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+user32.OpenClipboard.argtypes = [wintypes.HWND]
+user32.SetClipboardData.argtypes = [wintypes.UINT, ctypes.c_void_p]
+user32.GetClipboardData.restype = ctypes.c_void_p
+
+
+def set_clipboard(text, private=False):
+    assert wait(lambda: user32.OpenClipboard(None), 5)
+    user32.EmptyClipboard()
+    data = text.encode("utf-16-le") + b"\0\0"
+    handle = kernel32.GlobalAlloc(2, len(data))
+    ctypes.memmove(kernel32.GlobalLock(handle), data, len(data))
+    kernel32.GlobalUnlock(handle)
+    if private:
+        mark = kernel32.GlobalAlloc(0x42, 4)
+        user32.SetClipboardData(
+            user32.RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing"), mark)
+    user32.SetClipboardData(13, handle)
+    user32.CloseClipboard()
+
+
+def get_clipboard():
+    assert wait(lambda: user32.OpenClipboard(None), 5)
+    handle = user32.GetClipboardData(13)
+    text = ctypes.wstring_at(kernel32.GlobalLock(handle)) if handle else ""
+    if handle:
+        kernel32.GlobalUnlock(handle)
+    user32.CloseClipboard()
+    return text
 
 
 def close(process, window):
@@ -158,6 +203,7 @@ def main():
     print(log())
     expect(close(process, window), "the window closes")
 
+    set_clipboard("복사 1")
     process, window = open_viewer(exe, base + "/test")
     expect(wait(lambda: "keyboard to remote" in log(), 40), "the page reports the remote screen")
     user32.ShowWindow(window, 3)
@@ -173,6 +219,22 @@ def main():
     user32.mouse_event(2, 0, 0, 0, 0)
     user32.mouse_event(4, 0, 0, 0, 0)
     expect(wait(lambda: user32.GetForegroundWindow() == window, 5), "the window is in front")
+
+    clips = Handler.clips
+    expect(wait(lambda: "복사 1" in clips, 5), "text copied before connecting is there")
+    set_clipboard("복사 2\r\n\"둘째 줄\"")
+    expect(wait(lambda: clips[-1:] == ["복사 2\n\"둘째 줄\""], 5), "text copied now is sent without any key")
+    set_clipboard("secret", private=True)
+    time.sleep(1)
+    expect("secret" not in clips, "text a password manager marks stays here")
+    user32.ShowWindow(window, 6)
+    time.sleep(1)
+    set_clipboard("복사 3")
+    time.sleep(1)
+    expect("복사 3" not in clips, "nothing is sent while another window is in front")
+    user32.ShowWindow(window, 3)
+    user32.SetForegroundWindow(window)
+    expect(wait(lambda: "복사 3" in clips, 5), "coming back sends what was copied meanwhile")
 
     def press(*keys):
         for vk, extended in keys:
@@ -192,6 +254,9 @@ def main():
     expect(("keydown", "Tab", False, True, True) in Handler.keys, "Alt+Tab is sent")
     expect(("keydown", "KeyA", False, False, False) in Handler.keys, "ordinary keys keep their normal path")
     expect(user32.GetForegroundWindow() == window, "Windows did not switch away")
+    expect(get_clipboard() == "from the remote", "text copied there arrives here")
+    expect("from the remote" not in clips, "and is not sent back")
+    print([ascii(c) for c in clips])
     shot(out / "after-keys.png")
     print(log())
     expect(close(process, window), "the window closes again")

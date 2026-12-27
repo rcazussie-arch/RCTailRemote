@@ -116,6 +116,11 @@ static void testHostParts() {
     for (auto bad : {L"https://a,b/", L"https://a*b/", L"https://a%20b/", L"https://a;b/"}) CHECK(originOf(bad).empty());
 }
 
+static void testJsonText() {
+    CHECK(jsonString(L"a\"b\\c\r\n\t한") == L"\"a\\\"b\\\\c\\u000d\\u000a\\u0009한\"");
+    CHECK(jsonString(L"") == L"\"\"");
+}
+
 int main() {
     testOrdinaryKeysStayNative();
     testWindowsKey();
@@ -126,5 +131,6 @@ int main() {
     testUnknownKeysStayLocal();
     testOrigins();
     testHostParts();
+    testJsonText();
     std::puts("viewer keys OK");
 }

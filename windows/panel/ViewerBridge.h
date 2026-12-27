@@ -16,7 +16,41 @@ inline constexpr wchar_t kBridgeScript[] = LR"JS((() => {
     last = remote;
     port.postMessage(remote ? 'remote:1' : 'remote:0');
   };
+
+  // Clipboard: the window passes on what this PC copies, so no paste key is needed. Text the
+  // two sides already share is not sent back, which would only cost it its formatting.
+  const plain = (text) => String(text).replace(/\r\n?/g, '\n');
+  const clipboard = navigator.clipboard;
+  const write = clipboard?.writeText?.bind(clipboard);
+  let fromRemote = null;
+  let echo = null;
+  let sending = Promise.resolve();
+  if (write) {
+    clipboard.writeText = (text) => {
+      if (echo && echo.text === plain(text) && Date.now() < echo.until) {
+        echo = null;
+        return Promise.resolve();
+      }
+      fromRemote = plain(text);
+      return write(text);
+    };
+  }
+  const share = (raw) => {
+    const text = plain(raw); // Windows line ends would paste as two on a Mac
+    if (text === fromRemote) return;
+    fromRemote = null;
+    sending = sending.then(async () => {
+      // The page's own module instance holds the sign-in.
+      const { api } = await import(new URL('/api.js', location.origin).href);
+      echo = { text, until: Date.now() + 5000 };
+      await api('/api/clipboard', 'POST', { text });
+    }).catch(() => { port.postMessage('clipboard-failed'); });
+  };
   port.addEventListener('message', ({ data }) => {
+    if (data?.type === 'clipboard') {
+      share(data.text);
+      return;
+    }
     if (data?.type === 'release') {
       window.dispatchEvent(new Event('blur'));
       return;

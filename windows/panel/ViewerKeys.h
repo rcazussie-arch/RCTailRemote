@@ -159,6 +159,25 @@ inline std::wstring originOf(std::wstring_view url) {
     return s;
 }
 
+inline std::wstring jsonString(std::wstring_view text) {
+    std::wstring out = L"\"";
+    for (wchar_t c : text) {
+        if (c == L'"' || c == L'\\') {
+            out.push_back(L'\\');
+            out.push_back(c);
+        } else if (c < 0x20) {
+            constexpr wchar_t kHex[] = L"0123456789abcdef";
+            out += L"\\u00";
+            out.push_back(kHex[c >> 4]);
+            out.push_back(kHex[c & 15]);
+        } else {
+            out.push_back(c);
+        }
+    }
+    out.push_back(L'"');
+    return out;
+}
+
 // Splits what originOf returned. An IPv6 literal keeps its brackets.
 inline void splitOrigin(const std::wstring &origin, std::wstring &name, std::wstring &port) {
     const bool https = origin.rfind(L"https://", 0) == 0;

@@ -23,10 +23,13 @@ constexpr wchar_t kViewerClass[] = L"RCTailRemote.Viewer";
 constexpr UINT kStartFailed = WM_APP + 1;
 constexpr UINT kReleaseKeyboard = WM_APP + 2;
 constexpr UINT kHostFound = WM_APP + 3; // lParam: std::wstring* with its address, or empty
-constexpr UINT_PTR kStartTimer = 1;
+constexpr UINT kShareClipboard = WM_APP + 4;
+constexpr UINT_PTR kStartTimer = 1, kClipboardTimer = 2;
+constexpr size_t kClipboardMaxChars = 1024 * 1024;
 constexpr UINT kStartTimeoutMs = 20000;
 // System menu commands: multiples of 16 below 0xF000.
-constexpr UINT kMenuCapture = 0x1010, kMenuReload = 0x1020, kMenuBrowser = 0x1030;
+constexpr UINT kMenuCapture = 0x1010, kMenuReload = 0x1020, kMenuBrowser = 0x1030, kMenuClipboard = 0x1040;
+constexpr wchar_t kUserKey[] = L"Software\\CokacRemote", kClipboardOffValue[] = L"ViewerClipboardOff";
 
 template <class T> class Com {
   public:
@@ -166,6 +169,25 @@ std::wstring findHost(const std::wstring &origin) {
     return answering.empty() ? first : answering;
 }
 
+bool clipboardSwitchedOff() {
+    DWORD value = 0, size = sizeof(value);
+    return RegGetValueW(HKEY_CURRENT_USER, kUserKey, kClipboardOffValue, RRF_RT_REG_DWORD, nullptr, &value, &size) ==
+               ERROR_SUCCESS && value != 0;
+}
+
+// Password managers mark what they copy; such text leaves this PC only with a paste key.
+bool markedPrivate() {
+    static const UINT exclude = RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
+    static const UINT history = RegisterClipboardFormatW(L"CanIncludeInClipboardHistory");
+    if (IsClipboardFormatAvailable(exclude)) return true;
+    if (!IsClipboardFormatAvailable(history)) return false;
+    HANDLE data = GetClipboardData(history);
+    const auto *allowed = data && GlobalSize(data) >= sizeof(DWORD) ? static_cast<const DWORD *>(GlobalLock(data)) : nullptr;
+    const bool hidden = allowed && *allowed == 0;
+    if (allowed) GlobalUnlock(data);
+    return hidden;
+}
+
 struct Viewer {
     HWND window = nullptr;
     HHOOK hook = nullptr;
@@ -179,9 +201,13 @@ struct Viewer {
     Com<ICoreWebView2Controller> controller;
     Com<ICoreWebView2> web;
 
-    bool armed() const {
-        return capture && remoteShown && web && GetForegroundWindow() == window && !IsIconic(window);
-    }
+    bool shareClipboard = true;
+    DWORD sharedSequence = 0; // the clipboard state the remote computer already has
+    int clipboardTries = 0;
+
+    bool inFront() const { return remoteShown && web && GetForegroundWindow() == window && !IsIconic(window); }
+    bool armed() const { return capture && inFront(); }
+    void sendClipboard();
     void post(const std::wstring &json) {
         if (web) web->PostWebMessageAsJson(json.c_str());
     }
@@ -256,6 +282,34 @@ LRESULT CALLBACK keyboardHook(int code, WPARAM message, LPARAM data) {
     return 1;
 }
 
+// Called when this PC's clipboard changes and when the remote screen comes to the front.
+// What is copied while another window is in front waits until the user comes back.
+void Viewer::sendClipboard() {
+    KillTimer(window, kClipboardTimer);
+    const DWORD sequence = GetClipboardSequenceNumber();
+    if (!shareClipboard || !inFront() || sequence == sharedSequence) return;
+    if (!OpenClipboard(window)) { // another program is using it
+        if (++clipboardTries < 20) SetTimer(window, kClipboardTimer, 50, nullptr);
+        else clipboardTries = 0;
+        return;
+    }
+    clipboardTries = 0;
+    sharedSequence = sequence;
+    std::wstring text;
+    if (IsClipboardFormatAvailable(CF_UNICODETEXT) && !markedPrivate()) {
+        if (HANDLE data = GetClipboardData(CF_UNICODETEXT)) {
+            if (const auto *raw = static_cast<const wchar_t *>(GlobalLock(data))) {
+                const size_t room = GlobalSize(data) / sizeof(wchar_t);
+                const size_t length = wcsnlen(raw, room);
+                if (length <= kClipboardMaxChars) text.assign(raw, length);
+                GlobalUnlock(data);
+            }
+        }
+    }
+    CloseClipboard();
+    if (!text.empty()) post(L"{\"type\":\"clipboard\",\"text\":" + viewer::jsonString(text) + L"}");
+}
+
 void Viewer::setFullscreen(bool on) {
     if (on == fullscreen) return;
     fullscreen = on;
@@ -299,11 +353,13 @@ void Viewer::attach() {
             raw = nullptr;
             if (FAILED(args->TryGetWebMessageAsString(&raw))) return;
             const std::wstring text = takeString(raw);
+            if (text == L"clipboard-failed") note("clipboard not sent", E_FAIL);
             if (text != L"remote:1" && text != L"remote:0") return;
             const bool shown = text == L"remote:1";
             note(shown ? "keyboard to remote" : "keyboard local");
             if (remoteShown && !shown) letGo();
             remoteShown = shown;
+            if (shown) sendClipboard();
         },
         [&](auto *cb) { return web->add_WebMessageReceived(cb, &token); });
 
@@ -335,6 +391,19 @@ void Viewer::attach() {
             note(ok ? "page loaded" : "page failed", HRESULT(status));
         },
         [&](auto *cb) { return web->add_NavigationCompleted(cb, &token); });
+
+    withCallback<ICoreWebView2PermissionRequestedEventHandler, ICoreWebView2 *,
+                 ICoreWebView2PermissionRequestedEventArgs *>(
+        [this](ICoreWebView2 *, ICoreWebView2PermissionRequestedEventArgs *args) {
+            COREWEBVIEW2_PERMISSION_KIND kind{};
+            PWSTR raw = nullptr;
+            if (!shareClipboard || FAILED(args->get_PermissionKind(&kind)) ||
+                kind != COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ || FAILED(args->get_Uri(&raw)))
+                return;
+            // The connected host only. Sharing is on, so asking again would say nothing new.
+            if (viewer::originOf(takeString(raw)) == origin) args->put_State(COREWEBVIEW2_PERMISSION_STATE_ALLOW);
+        },
+        [&](auto *cb) { return web->add_PermissionRequested(cb, &token); });
 
     withCallback<ICoreWebView2NewWindowRequestedEventHandler, ICoreWebView2 *,
                  ICoreWebView2NewWindowRequestedEventArgs *>(
@@ -435,6 +504,7 @@ LRESULT CALLBACK viewerProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_ACTIVATE:
         if (LOWORD(wp) == WA_INACTIVE) v->letGo();
+        else PostMessageW(w, kShareClipboard, 0, 0);
         break; // DefWindowProc moves the focus here, which WM_SETFOCUS passes on
     case WM_SETFOCUS:
         v->focus();
@@ -452,6 +522,14 @@ LRESULT CALLBACK viewerProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             if (!v->capture) v->letGo();
             CheckMenuItem(GetSystemMenu(w, FALSE), kMenuCapture, v->capture ? MF_CHECKED : MF_UNCHECKED);
             return 0;
+        case kMenuClipboard: {
+            v->shareClipboard = !v->shareClipboard;
+            const DWORD off = v->shareClipboard ? 0 : 1;
+            RegSetKeyValueW(HKEY_CURRENT_USER, kUserKey, kClipboardOffValue, REG_DWORD, &off, sizeof(off));
+            CheckMenuItem(GetSystemMenu(w, FALSE), kMenuClipboard, v->shareClipboard ? MF_CHECKED : MF_UNCHECKED);
+            v->sendClipboard();
+            return 0;
+        }
         case kMenuReload:
             if (v->web) v->web->Reload();
             return 0;
@@ -460,6 +538,10 @@ LRESULT CALLBACK viewerProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         break;
+    case WM_CLIPBOARDUPDATE:
+    case kShareClipboard:
+        v->sendClipboard();
+        return 0;
     case kHostFound: {
         const std::unique_ptr<std::wstring> address(reinterpret_cast<std::wstring *>(lp));
         v->start(*address);
@@ -469,6 +551,8 @@ LRESULT CALLBACK viewerProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == kStartTimer) {
             KillTimer(w, kStartTimer);
             v->startFailed("no page in time", E_ABORT);
+        } else if (wp == kClipboardTimer) {
+            v->sendClipboard();
         }
         return 0;
     case kReleaseKeyboard:
@@ -484,6 +568,7 @@ LRESULT CALLBACK viewerProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         DestroyWindow(w);
         return 0;
     case WM_DESTROY:
+        RemoveClipboardFormatListener(w);
         if (v->hook) UnhookWindowsHookEx(v->hook);
         v->hook = nullptr;
         if (v->controller) v->controller->Close();
@@ -532,9 +617,13 @@ int runViewer(HINSTANCE instance, const std::wstring &url, int show) {
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING | MF_CHECKED, kMenuCapture,
                 v.ko ? L"시스템 단축키를 원격으로 보내기" : L"Send system shortcuts to the remote computer");
+    v.shareClipboard = !clipboardSwitchedOff();
+    AppendMenuW(menu, MF_STRING | (v.shareClipboard ? MF_CHECKED : MF_UNCHECKED), kMenuClipboard,
+                v.ko ? L"이 PC의 클립보드를 자동으로 공유" : L"Share this PC's clipboard automatically");
     AppendMenuW(menu, MF_STRING, kMenuReload, v.ko ? L"새로 고침" : L"Reload");
     AppendMenuW(menu, MF_STRING, kMenuBrowser, v.ko ? L"브라우저로 열기" : L"Open in browser");
 
+    AddClipboardFormatListener(v.window);
     v.hook = SetWindowsHookExW(WH_KEYBOARD_LL, keyboardHook, instance, 0);
     ShowWindow(v.window, show);
     SetForegroundWindow(v.window);
