@@ -1,21 +1,28 @@
 // The viewer window: the host's web page in WebView2, plus the system shortcuts that a
 // browser window never sees because Windows acts on them first.
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include "PanelState.h"
 #include "Tailnet.h"
 #include "ViewerBridge.h"
 #include "ViewerKeys.h"
 #include "WinFs.h"
 #include <WebView2.h>
+#include <WebView2EnvironmentOptions.h>
 #include <atomic>
 #include <functional>
+#include <memory>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <thread>
 #include <type_traits>
+#include <wrl/implements.h>
 
 namespace {
 constexpr wchar_t kViewerClass[] = L"RCTailRemote.Viewer";
 constexpr UINT kStartFailed = WM_APP + 1;
 constexpr UINT kReleaseKeyboard = WM_APP + 2;
+constexpr UINT kHostFound = WM_APP + 3; // lParam: std::wstring* with its address, or empty
 constexpr UINT_PTR kStartTimer = 1;
 constexpr UINT kStartTimeoutMs = 20000;
 // System menu commands: multiples of 16 below 0xF000.
@@ -115,6 +122,50 @@ void note(const char *step, HRESULT hr = S_OK) {
     WriteFile(file, line, DWORD(n), &written, nullptr);
 }
 
+// The host's address as Windows itself resolves it, preferring one that answers. The page
+// engine has its own resolver, which can miss names that only the Tailscale rules know.
+std::wstring findHost(const std::wstring &origin) {
+    std::wstring name, port;
+    viewer::splitOrigin(origin, name, port);
+    WSADATA wsa{};
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return {};
+    ADDRINFOW hints{}, *list = nullptr;
+    hints.ai_socktype = SOCK_STREAM;
+    const int looked = GetAddrInfoW(name.c_str(), port.c_str(), &hints, &list);
+    note("name lookup", HRESULT(looked));
+    std::wstring first, answering;
+    for (int family : {AF_INET, AF_INET6}) {
+        for (auto *a = list; a && answering.empty(); a = a->ai_next) {
+            if (a->ai_family != family) continue;
+            wchar_t text[INET6_ADDRSTRLEN]{};
+            const void *raw = family == AF_INET
+                                  ? static_cast<const void *>(&reinterpret_cast<sockaddr_in *>(a->ai_addr)->sin_addr)
+                                  : &reinterpret_cast<sockaddr_in6 *>(a->ai_addr)->sin6_addr;
+            if (!InetNtopW(family, raw, text, ARRAYSIZE(text))) continue;
+            const std::wstring address = family == AF_INET ? std::wstring(text) : L"[" + std::wstring(text) + L"]";
+            if (first.empty()) first = address;
+            SOCKET s = socket(family, SOCK_STREAM, IPPROTO_TCP);
+            if (s == INVALID_SOCKET) continue;
+            u_long nonBlocking = 1;
+            ioctlsocket(s, FIONBIO, &nonBlocking);
+            connect(s, a->ai_addr, int(a->ai_addrlen));
+            fd_set ok, bad;
+            FD_ZERO(&ok);
+            FD_ZERO(&bad);
+            FD_SET(s, &ok);
+            FD_SET(s, &bad);
+            timeval wait{3, 0};
+            const bool up = select(0, nullptr, &ok, &bad, &wait) > 0 && FD_ISSET(s, &ok);
+            closesocket(s);
+            note(family == AF_INET ? "host on IPv4" : "host on IPv6", up ? S_OK : E_FAIL);
+            if (up) answering = address;
+        }
+    }
+    if (list) FreeAddrInfoW(list);
+    WSACleanup();
+    return answering.empty() ? first : answering;
+}
+
 struct Viewer {
     HWND window = nullptr;
     HHOOK hook = nullptr;
@@ -152,7 +203,7 @@ struct Viewer {
         note(step, hr);
         PostMessageW(window, kStartFailed, 0, 0);
     }
-    void start();
+    void start(const std::wstring &address);
     void attach();
 };
 
@@ -244,7 +295,6 @@ void Viewer::attach() {
                  ICoreWebView2WebMessageReceivedEventArgs *>(
         [this](ICoreWebView2 *, ICoreWebView2WebMessageReceivedEventArgs *args) {
             PWSTR raw = nullptr;
-            // A page that talks back is alive: the browser is not needed.
             if (FAILED(args->get_Source(&raw)) || viewer::originOf(takeString(raw)) != origin) return;
             raw = nullptr;
             if (FAILED(args->TryGetWebMessageAsString(&raw))) return;
@@ -332,11 +382,18 @@ void Viewer::attach() {
     if (FAILED(hr)) startFailed("add script", hr);
 }
 
-void Viewer::start() {
+void Viewer::start(const std::wstring &address) {
+    std::wstring name, port;
+    viewer::splitOrigin(origin, name, port);
+    // Computers in the tailnet are reached directly, never through the network's proxy.
+    std::wstring arguments = L"--no-proxy-server";
+    if (!address.empty() && address != name)
+        arguments += L" --host-resolver-rules=\"MAP " + name + L" " + address + L"\"";
+    auto options = Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
+    if (options) options->put_AdditionalBrowserArguments(arguments.c_str());
+    // Windows that share a folder must share their arguments, so each host has its own.
     std::wstring data = dataFolder();
-    if (!data.empty()) data = tv::fs::join(data, L"WebView2");
-    note("start");
-    SetTimer(window, kStartTimer, kStartTimeoutMs, nullptr);
+    if (!data.empty()) data = tv::fs::join(tv::fs::join(data, L"WebView2"), viewer::folderName(name));
 
     const HRESULT hr =
         withCallback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, HRESULT, ICoreWebView2Environment *>(
@@ -359,8 +416,8 @@ void Viewer::start() {
                 if (FAILED(made)) startFailed("create controller", made);
             },
             [&](auto *cb) {
-                return CreateCoreWebView2EnvironmentWithOptions(nullptr, data.empty() ? nullptr : data.c_str(), nullptr,
-                                                                cb);
+                return CreateCoreWebView2EnvironmentWithOptions(nullptr, data.empty() ? nullptr : data.c_str(),
+                                                                options.Get(), cb);
             });
     if (FAILED(hr)) startFailed("create environment", hr); // the WebView2 runtime is missing
 }
@@ -403,6 +460,11 @@ LRESULT CALLBACK viewerProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         break;
+    case kHostFound: {
+        const std::unique_ptr<std::wstring> address(reinterpret_cast<std::wstring *>(lp));
+        v->start(*address);
+        return 0;
+    }
     case WM_TIMER:
         if (wp == kStartTimer) {
             KillTimer(w, kStartTimer);
@@ -476,7 +538,12 @@ int runViewer(HINSTANCE instance, const std::wstring &url, int show) {
     v.hook = SetWindowsHookExW(WH_KEYBOARD_LL, keyboardHook, instance, 0);
     ShowWindow(v.window, show);
     SetForegroundWindow(v.window);
-    v.start();
+    note("start");
+    SetTimer(v.window, kStartTimer, kStartTimeoutMs, nullptr);
+    std::thread([window = v.window, origin = v.origin] {
+        auto address = std::make_unique<std::wstring>(findHost(origin));
+        if (PostMessageW(window, kHostFound, 0, reinterpret_cast<LPARAM>(address.get()))) (void)address.release();
+    }).detach();
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);

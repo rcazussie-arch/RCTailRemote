@@ -145,6 +145,10 @@ inline std::wstring originOf(std::wstring_view url) {
     s.resize(std::min(s.find_first_of(L"/?#", start), s.size()));
     const std::wstring host = s.substr(start);
     if (host.empty() || host[0] == L':' || host.find(L'@') != std::wstring::npos) return {};
+    for (wchar_t c : host)
+        if (!((c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9') || c == L'-' || c == L'.' || c == L':' ||
+              c == L'[' || c == L']'))
+            return {};
     const std::wstring standard = https ? L":443" : L":80";
     if (s.size() > start + standard.size() && s.compare(s.size() - standard.size(), standard.size(), standard) == 0)
         s.resize(s.size() - standard.size());
@@ -153,6 +157,26 @@ inline std::wstring originOf(std::wstring_view url) {
         if (name != L"127.0.0.1" && name != L"localhost") return {};
     }
     return s;
+}
+
+// Splits what originOf returned. An IPv6 literal keeps its brackets.
+inline void splitOrigin(const std::wstring &origin, std::wstring &name, std::wstring &port) {
+    const bool https = origin.rfind(L"https://", 0) == 0;
+    const std::wstring host = origin.substr(https ? 8 : 7);
+    const size_t colon = host.find(L':', host[0] == L'[' ? host.find(L']') : 0);
+    name = host.substr(0, colon);
+    port = colon == std::wstring::npos ? (https ? L"443" : L"80") : host.substr(colon + 1);
+}
+
+// A folder name for a host: letters, digits, dots and dashes only.
+inline std::wstring folderName(std::wstring_view name) {
+    std::wstring out;
+    for (wchar_t c : name) {
+        const bool plain = (c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9') || c == L'-' || c == L'.';
+        out.push_back(plain ? c : L'_');
+    }
+    while (!out.empty() && out.back() == L'.') out.back() = L'_'; // Windows drops trailing dots
+    return out;
 }
 
 } // namespace viewer

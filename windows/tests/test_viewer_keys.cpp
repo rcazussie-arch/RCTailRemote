@@ -104,6 +104,18 @@ static void testOrigins() {
         CHECK(originOf(bad).empty());
 }
 
+static void testHostParts() {
+    std::wstring name, port;
+    splitOrigin(L"https://my-mac.ts.net:7443", name, port);
+    CHECK(name == L"my-mac.ts.net" && port == L"7443");
+    splitOrigin(L"https://a.b", name, port);
+    CHECK(name == L"a.b" && port == L"443");
+    splitOrigin(L"https://[fd7a::1]:7443", name, port);
+    CHECK(name == L"[fd7a::1]" && port == L"7443");
+    CHECK(folderName(L"[fd7a::1]") == L"_fd7a__1_" && folderName(L"a.b.") == L"a.b_");
+    for (auto bad : {L"https://a,b/", L"https://a*b/", L"https://a%20b/", L"https://a;b/"}) CHECK(originOf(bad).empty());
+}
+
 int main() {
     testOrdinaryKeysStayNative();
     testWindowsKey();
@@ -113,5 +125,6 @@ int main() {
     testReleaseChord();
     testUnknownKeysStayLocal();
     testOrigins();
+    testHostParts();
     std::puts("viewer keys OK");
 }

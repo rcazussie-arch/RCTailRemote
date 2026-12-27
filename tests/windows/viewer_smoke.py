@@ -1,11 +1,15 @@
 """Open the real viewer window on this Windows desktop and check what it shows and sends.
+Changes proxy, hosts file and trusted certificates for a moment: for throwaway CI machines only.
 
 1. The host's own web page must reach the window (it shows a connection error: no host runs).
 2. A plain test page checks the picture and that system shortcuts arrive as key events.
+3. An HTTPS host opens although the PC's proxy setting leads nowhere.
 """
 import ctypes
 import functools
 import http.server
+import ssl
+import winreg
 import os
 import pathlib
 import subprocess
@@ -103,7 +107,36 @@ def log():
     return LOG.read_text(errors="replace") if LOG.exists() else ""
 
 
+PROXY_KEY = r"Software\Microsoft\Windows\CurrentVersion\Internet Settings"
+
+
+def dead_proxy(on):
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, PROXY_KEY, 0, winreg.KEY_SET_VALUE) as key:
+        winreg.SetValueEx(key, "ProxyEnable", 0, winreg.REG_DWORD, int(on))
+        winreg.SetValueEx(key, "ProxyServer", 0, winreg.REG_SZ, "10.255.255.1:3128" if on else "")
+
+
+def https_server(out):
+    name, pem, private = "viewer.test", out / "cert.pem", out / "key.pem"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", f"/CN={name}",
+                    "-addext", f"subjectAltName=DNS:{name}", "-keyout", str(private), "-out", str(pem)],
+                   check=True, capture_output=True)
+    subprocess.run(["certutil", "-addstore", "Root", str(pem)], check=True, capture_output=True)
+    with open(r"C:\Windows\System32\drivers\etc\hosts", "a") as hosts:
+        hosts.write(f"\n127.0.0.1 {name}\n")
+    server = http.server.ThreadingHTTPServer(
+        ("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT / "web")))
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(pem, private)
+    server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    private.unlink()
+    return f"https://{name}:{server.server_port}"
+
+
 def main():
+    if os.environ.get("CI") != "true":
+        sys.exit("This check changes system settings. Run it in CI only.")
     exe, out = str(pathlib.Path(sys.argv[1]).resolve()), pathlib.Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
     server = http.server.ThreadingHTTPServer(
@@ -162,6 +195,17 @@ def main():
     shot(out / "after-keys.png")
     print(log())
     expect(close(process, window), "the window closes again")
+
+    secure = https_server(out)
+    dead_proxy(True)
+    try:
+        process, window = open_viewer(exe, secure + "/test")
+        expect(wait(lambda: "keyboard to remote" in log(), 18), "an HTTPS host opens past a dead proxy")
+        shot(out / "dead-proxy.png")
+        print(log())
+        expect(close(process, window), "that window closes")
+    finally:
+        dead_proxy(False)
     if LOG.exists():
         (out / "viewer.log").write_text(log())
     sys.exit("; ".join(problems) or 0)
