@@ -432,7 +432,7 @@ class HTTPContract(unittest.TestCase):
     def test_twenty_concurrent_mixed_requests(self):
         def run(i):
             if i%3==0: self.assertEqual(self.request('/style.css')[2],b'fixture:style.css')
-            elif i%3==1: self.assertEqual(json.loads(self.request('/api/device')[2])['service'],'rctailremote')
+            elif i%3==1: self.assertEqual(json.loads(self.request('/api/device')[2])['service'],'cokacremote')
             else:
                 b=payload(128*1024+i); self.upload(f'concurrent-{i}.bin',b); self.assertEqual((self.files/f'concurrent-{i}.bin').read_bytes(),b)
         with concurrent.futures.ThreadPoolExecutor(max_workers=20) as pool: list(pool.map(run,range(20)))

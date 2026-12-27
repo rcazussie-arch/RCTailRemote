@@ -36,7 +36,7 @@ bool focusExistingPeerWindow(const std::wstring &peerName) {
             auto lower = toLowerCopy(title);
             const std::wstring prefix = c->needle + L" \u00B7 ";
             const std::wstring tightPrefix = c->needle + L" \u00B7";
-            if ((lower.find(L"rctailremote") != std::wstring::npos || lower.find(L"rctailremote") != std::wstring::npos) &&
+            if (lower.find(L"rctailremote") != std::wstring::npos &&
                 (lower.rfind(prefix, 0) == 0 || lower.rfind(tightPrefix, 0) == 0)) {
                 c->found = hwnd;
                 return FALSE;
