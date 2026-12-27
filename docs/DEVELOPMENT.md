@@ -11,12 +11,12 @@ Requires Xcode Command Line Tools (Swift 5.10+) on Apple Silicon (macOS 13.0+):
 
 ```sh
 ./macos/install.sh
-open ~/Applications/CokacRemote.app
+open ~/Applications/RCTailRemote.app
 ```
 
-The Mac app displays RCTailRemote. For compatibility, the installer keeps `~/Applications/CokacRemote.app`, the bundle ID `com.cokacdir.cokacremote` and the CLI name `cokacremote`. The CLI link goes in `/opt/homebrew/bin` when writable or `~/.local/bin` otherwise.
+The Mac app displays RCTailRemote. The installer uses `~/Applications/RCTailRemote.app`, the bundle ID `io.github.rcazussie-arch.rctailremote` and the CLI name `rctailremote`. The first start of an installed app moves settings over from `CokacRemote.app` (up to 1.4.13) and puts that app in the Trash. The CLI link goes in `/opt/homebrew/bin` when writable or `~/.local/bin` otherwise.
 
-Settings are persisted in `~/Library/Application Support/CokacRemote/settings.json`.
+Settings are persisted in `~/Library/Application Support/RCTailRemote/settings.json`.
 
 ### Slim WebRTC Source Build (macOS Benchmark / Receiver Harness Only)
 The production build uses the in-tree C `tailrtc/` engine. If you want to run the macOS head-to-head `MediaTransport` benchmark against libwebrtc M158 as a reference receiver:

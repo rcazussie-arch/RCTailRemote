@@ -96,7 +96,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## macism
 
-`macos/Sources/CokacRemote/Platform/InputSourceSwitcher.swift` adapts the request that makes the focused app switch its input source from macism (https://github.com/laishulu/macism):
+`macos/Sources/RCTailRemote/Platform/InputSourceSwitcher.swift` adapts the request that makes the focused app switch its input source from macism (https://github.com/laishulu/macism):
 
 ```text
 MIT License

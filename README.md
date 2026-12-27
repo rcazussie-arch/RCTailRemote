@@ -4,7 +4,7 @@ A peer-to-peer remote desktop host for **macOS** and **Windows (x64)**. You open
 
 **Original project: [TailRemote](https://github.com/LewisOrton/tailremote)** by Lewis Orton and the TailRemote contributors. RCTailRemote builds on the [CokacRemote fork](https://github.com/kstost/cokactail) of TailRemote v2.3.1. This independent fork retains the original AGPL-3.0 license, copyright notices and commit history. See [NOTICE.md](NOTICE.md) for attribution and [CHANGELOG.md](CHANGELOG.md) for earlier releases.
 
-On Windows, the program, service, command and folders are named RCTailRemote from 1.4.14. Updating moves the password and settings over from the CokacRemote names. On Mac, existing settings, the `cokacremote` command and the on-disk name `CokacRemote.app` stay the same.
+From 1.4.14 the program, command, service and folders are named RCTailRemote on Windows and Mac. Updating moves the password and settings over from the CokacRemote names. The Mac app also has a new identifier, so macOS asks for Screen Recording and Accessibility once more.
 
 ## Which computer needs the app?
 
@@ -22,12 +22,12 @@ For access in both directions, set up each computer as a host. Always use the de
 ## What this fork changes
 
 - **A remote password is required.** Every remote connection must enter a password set on the host before it can see the screen, send input, use the clipboard or transfer files. Until one is set, remote access is refused. Details and limits are in [SECURITY.md](SECURITY.md).
-- **An access log.** Run `cokacremote log` (`rctailremote log` on Windows) to see sign-ins and session start and end times. The host writes to `~/Library/Logs/CokacRemote/access.log` on macOS, `%LOCALAPPDATA%\RCTailRemote\Logs\access.log` on Windows, or `%ProgramData%\RCTailRemote\Logs\access.log` in Windows service mode.
+- **An access log.** Run `rctailremote log` to see sign-ins and session start and end times. The host writes to `~/Library/Logs/RCTailRemote/access.log` on macOS, `%LOCALAPPDATA%\RCTailRemote\Logs\access.log` on Windows, or `%ProgramData%\RCTailRemote\Logs\access.log` in Windows service mode.
 - **Tailscale only.** Direct Network (LAN / other VPN) mode is disabled, because it would carry the password over plain HTTP. Media UDP sockets are bound directly to the Tailscale interface (`IP_BOUND_IF` on macOS, `IP_UNICAST_IF` + `WSARecvMsg` `IP_PKTINFO`/`IPV6_PKTINFO` on Windows).
 - **No auto-update.** The host never contacts an update server. Check [RCTailRemote releases](https://github.com/rcazussie-arch/RCTailRemote/releases) for published builds.
 - **Locale packs are served by the host** instead of a CDN.
 - **macOS & Windows x64 hosts.** Supports Apple Silicon macOS 13+ and Windows 10/11 x64 (pure Win32/Direct2D/DXGI/WMF/WASAPI, zero third-party DLLs).
-- **Inherited identifiers** (command `cokacremote`, bundle identifier `com.cokacdir.cokacremote`) so it does not collide with, or pass for, the original.
+- **Its own identifiers** (command `rctailremote`, bundle identifier `io.github.rcazussie-arch.rctailremote`) so it does not collide with, or pass for, the original.
 
 Upstream's native iOS, Android and Steam apps are not expected to work with this fork, since they do not know the password step. Use a browser.
 
@@ -44,7 +44,7 @@ Build locally using the instructions below or check [RCTailRemote releases](http
 ```sh
 # macOS (Swift 5.10+ / Xcode Command Line Tools)
 ./macos/install.sh
-open ~/Applications/CokacRemote.app
+open ~/Applications/RCTailRemote.app
 ```
 
 ```powershell
@@ -58,19 +58,18 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for signing and tests.
 ## Use
 
 1. Install [Tailscale](https://tailscale.com) on the host and on the device you will connect from, signed in to the same tailnet.
-2. On the host, start RCTailRemote and set a remote password in the window footer or with `cokacremote password`. On a Mac host, grant Screen Recording and Accessibility.
+2. On the host, start RCTailRemote and set a remote password in the window footer or with `rctailremote password`. On a Mac host, grant Screen Recording and Accessibility.
 3. Open the address shown in the hub window (`https://<host>.<tailnet>.ts.net:7443`) in a browser on the other device and enter the password. If the Windows app is already running on this device, you can also choose the host under **Remote · Control another computer**.
 
 ```sh
-# On Windows the command is rctailremote
-cokacremote start                  # Start the host and print its address
-cokacremote password               # Set or change the remote password
-cokacremote log [N]                # Show recent sign-ins and remote sessions
-cokacremote status                 # Address, displays, permissions, sessions and peers
+rctailremote start                  # Start the host and print its address
+rctailremote password               # Set or change the remote password
+rctailremote log [N]                # Show recent sign-ins and remote sessions
+rctailremote status                 # Address, displays, permissions, sessions and peers
 rctailremote open                   # (Windows) Open or focus the desktop panel
 rctailremote connect <peer> --clean # (Windows) Open peer in extension-free --app window
 rctailremote ime-capslock on|off    # (Windows) Toggle MacBook-style Caps Lock -> 한/영
-cokacremote stop                   # Stop the host
+rctailremote stop                   # Stop the host
 ```
 
 The host starts when you log in, so a Mac that has just restarted can be reached only after someone has logged in at its keyboard. A Mac that is merely locked can be reached and unlocked remotely.

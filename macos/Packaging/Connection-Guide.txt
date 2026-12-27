@@ -1,6 +1,7 @@
 RCTailRemote 연결 안내 / Connection guide
 
-Mac 버전은 CokacRemote에서 RCTailRemote로 이름만 바뀌었습니다.
+1.4.13 이하(CokacRemote)에서 올리면 비밀번호와 설정을 자동으로 옮깁니다.
+Mac에서는 화면 기록과 손쉬운 사용 권한을 한 번 다시 허용해야 합니다.
 
 호스트는 화면을 보여 주고 제어를 받는 컴퓨터입니다.
 리모트는 그 화면을 보며 조작하는 기기입니다. 브라우저로 접속하므로
@@ -25,7 +26,8 @@ RCTailRemote를 따로 설치할 필요가 없습니다.
 Mac의 ‘이 Mac 공유’를 보세요. 다른 컴퓨터를 선택할 때는
 Windows의 ‘리모트 · 다른 컴퓨터 제어’ 또는 Mac의 ‘내 기기’를 보세요.
 
-On Mac, only the name has changed from CokacRemote to RCTailRemote.
+Updating from 1.4.13 or earlier (CokacRemote) moves the password and settings
+over. On Mac, allow Screen Recording and Accessibility once more.
 
 The host shares its screen and accepts input. The remote is the device
 you control it from. A browser is enough on that device.
