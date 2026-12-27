@@ -84,7 +84,7 @@ inline bool serviceInstalled() {
     SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
     if (!scm)
         return false;
-    SC_HANDLE svc = OpenServiceW(scm, L"CokacRemote", SERVICE_QUERY_STATUS);
+    SC_HANDLE svc = OpenServiceW(scm, L"RCTailRemote", SERVICE_QUERY_STATUS);
     bool ok = false;
     if (svc) {
         SERVICE_STATUS_PROCESS ssp{};

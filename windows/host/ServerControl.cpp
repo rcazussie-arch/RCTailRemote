@@ -1,5 +1,6 @@
 #include "ServerControl.h"
 #include "I18n.h"
+#include "LegacyInstall.h"
 #include "Service.h"
 #include "Tailnet.h"
 #include "WinFs.h"
@@ -9,8 +10,8 @@
 
 namespace tv {
 namespace {
-constexpr wchar_t kServiceName[] = L"CokacRemote";
-constexpr wchar_t kUserKey[] = L"Software\\CokacRemote";
+constexpr wchar_t kServiceName[] = L"RCTailRemote";
+constexpr wchar_t kUserKey[] = L"Software\\RCTailRemote";
 constexpr wchar_t kUserOffValue[] = L"ServerSwitchedOff";
 constexpr DWORD kElevatedWaitMs = 45000;
 
@@ -70,7 +71,7 @@ ServiceSwitchError switchServiceDirectly(bool on) {
 }
 
 ServerSwitchResult switchServiceElevated(bool on, HWND owner) {
-    const auto exe = fs::join(executableDirectory(), L"CokacRemote.exe");
+    const auto exe = fs::join(executableDirectory(), L"RCTailRemote.exe");
     if (!fs::exists(exe)) return ServerSwitchResult::Failed;
     const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     SHELLEXECUTEINFOW sei{sizeof(sei)};
@@ -97,7 +98,7 @@ ServerSwitchResult switchServiceElevated(bool on, HWND owner) {
 
 bool launchTray() {
     const auto dir = executableDirectory();
-    const auto exe = fs::join(dir, L"CokacRemote.exe");
+    const auto exe = fs::join(dir, L"RCTailRemote.exe");
     std::wstring cmd = L"\"" + exe + L"\" --tray";
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
@@ -120,12 +121,17 @@ bool userTrayRunning() {
 
 bool userServerSwitchedOff() {
     DWORD value = 0, size = sizeof(value);
-    return RegGetValueW(HKEY_CURRENT_USER, kUserKey, kUserOffValue, RRF_RT_REG_DWORD, nullptr, &value, &size) ==
-               ERROR_SUCCESS && value != 0;
+    for (const wchar_t* key : {kUserKey, legacy::kAppKey}) {
+        if (RegGetValueW(HKEY_CURRENT_USER, key, kUserOffValue, RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS)
+            return value != 0;
+        size = sizeof(value);
+    }
+    return false;
 }
 
 bool setUserServerSwitchedOff(bool off) {
     if (!off) {
+        RegDeleteKeyValueW(HKEY_CURRENT_USER, legacy::kAppKey, kUserOffValue);
         const LSTATUS st = RegDeleteKeyValueW(HKEY_CURRENT_USER, kUserKey, kUserOffValue);
         return st == ERROR_SUCCESS || st == ERROR_FILE_NOT_FOUND || st == ERROR_PATH_NOT_FOUND;
     }

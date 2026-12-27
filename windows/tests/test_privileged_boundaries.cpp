@@ -289,6 +289,9 @@ int main(int argc, char** argv) {
 
     // 3. Firewall scope helpers
     {
+        CHECK(isOwnedFirewallRuleName(L"RCTailRemote (UDP)"));
+        CHECK(isOwnedFirewallRuleName(L"rctailremote (tcp)"));
+        CHECK(!isOwnedFirewallRuleName(L"Block RCTailRemote"));
         CHECK(isOwnedFirewallRuleName(L"CokacRemote"));
         CHECK(isOwnedFirewallRuleName(L"CokacRemote (UDP)"));
         CHECK(isOwnedFirewallRuleName(L"cokacremote (tcp)"));

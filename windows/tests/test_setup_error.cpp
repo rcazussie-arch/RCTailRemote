@@ -73,7 +73,7 @@ void testPackUnpack() {
         SetupStage::InvalidInstallDir, SetupStage::ExtractPayload, SetupStage::PrepareInstallDir,
         SetupStage::HardenPermissions, SetupStage::CopyFiles,      SetupStage::ServiceOpenScm,
         SetupStage::ServiceConfig,     SetupStage::ServiceStart,   SetupStage::ServiceLaunch,
-        SetupStage::ServiceRemove,     SetupStage::Uninstall,
+        SetupStage::ServiceRemove,     SetupStage::Uninstall,      SetupStage::MoveSettings,
     };
     const uint32_t errs[] = {0u, 2u, 5u, 32u, 1072u, 1460u, 0xFFFFFu};
     for (SetupStage st : stages) {
@@ -125,6 +125,8 @@ void testFormatSetupError() {
           L"Could not remove Remote Unlock.");
     CHECK(formatSetupError(packSetupError(SetupStage::Uninstall, 5u)) ==
           L"Uninstall could not be completed.");
+    CHECK(formatSetupError(packSetupError(SetupStage::MoveSettings)) ==
+          L"Could not move the existing settings. The previous version was left in place.");
     CHECK(formatSetupError(1u) == L"Installation could not be completed.");
     CHECK(formatSetupError(1u, true) == L"Uninstall could not be completed.");
 
@@ -132,7 +134,7 @@ void testFormatSetupError() {
         SetupStage::InvalidInstallDir, SetupStage::ExtractPayload, SetupStage::PrepareInstallDir,
         SetupStage::HardenPermissions, SetupStage::CopyFiles,      SetupStage::ServiceOpenScm,
         SetupStage::ServiceConfig,     SetupStage::ServiceStart,   SetupStage::ServiceLaunch,
-        SetupStage::ServiceRemove,     SetupStage::Uninstall,
+        SetupStage::ServiceRemove,     SetupStage::Uninstall,      SetupStage::MoveSettings,
     };
     for (SetupStage st : stages) {
         const std::wstring msg = formatSetupError(packSetupError(st, 1053u));

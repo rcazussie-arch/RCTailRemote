@@ -247,7 +247,7 @@ void WINAPI wWinMainCRTStartup(void) {
     for (uint64_t attempt = 0; attempt < 32; ++attempt) {
         stageDir[0] = 0;
         if (!wcat_checked(stageDir, 512, tmpBase) ||
-            !wcat_checked(stageDir, 512, L"CokacRemote-setup-")) {
+            !wcat_checked(stageDir, 512, L"RCTailRemote-setup-")) {
             break;
         }
         wappend_u64(stageDir, 512, nonce + attempt * 0x9E3779B97F4A7C15ULL);
@@ -279,14 +279,14 @@ void WINAPI wWinMainCRTStartup(void) {
     static wchar_t exePath[700];
     exePath[0] = 0;
     wcat_checked(exePath, 700, payloadDir);
-    wcat_checked(exePath, 700, L"\\CokacRemote.exe");
+    wcat_checked(exePath, 700, L"\\RCTailRemote.exe");
 
     if (GetFileAttributesW(exePath) == INVALID_FILE_ATTRIBUTES) {
         payloadDir[0] = 0;
         wcat_checked(payloadDir, 640, stageDir);
         exePath[0] = 0;
         wcat_checked(exePath, 700, payloadDir);
-        wcat_checked(exePath, 700, L"\\CokacRemote.exe");
+        wcat_checked(exePath, 700, L"\\RCTailRemote.exe");
     }
 
     size_t extraLen = extraArgs ? wlen(extraArgs) : 0;

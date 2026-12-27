@@ -421,7 +421,7 @@ bool openUrl(const std::wstring &url, bool appMode) {
 
 // The viewer window falls back to the browser by itself when WebView2 is missing.
 static bool openViewer(const std::wstring &url) {
-    const std::wstring app = tv::fs::join(tv::executableDirectory(), L"CokacRemote.exe");
+    const std::wstring app = tv::fs::join(tv::executableDirectory(), L"RCTailRemote.exe");
     const std::wstring args = L"--viewer \"" + url + L"\"";
     return (INT_PTR)ShellExecuteW(window, L"open", app.c_str(), args.c_str(), nullptr, SW_SHOWNORMAL) > 32;
 }
@@ -481,7 +481,7 @@ void wakePeerAt(size_t i) {
                 : tv::i18n::toWide(res.via);
             payload->text = tv::i18n::format(tv::i18n::tr(lang, tv::i18n::Key::DeviceWakeSentViaFmt), L"{host}", host);
         } else {
-            const bool noRelay = res.error.find("no online CokacRemote peer") != std::string::npos
+            const bool noRelay = res.error.find("no online RCTailRemote peer") != std::string::npos
                 || res.error.find("Not on ") != std::string::npos;
             payload->text = tv::i18n::tr(lang, noRelay ? tv::i18n::Key::DeviceWakeNoRelay : tv::i18n::Key::DeviceWakeFailed);
         }
@@ -530,7 +530,7 @@ void activate(int id) {
         std::thread([owner, enable] {
             wchar_t selfPath[MAX_PATH]{};
             GetModuleFileNameW(nullptr, selfPath, MAX_PATH);
-            auto hostExe = tv::fs::join(tv::fs::parentPath(selfPath), L"CokacRemote.exe");
+            auto hostExe = tv::fs::join(tv::fs::parentPath(selfPath), L"RCTailRemote.exe");
             SHELLEXECUTEINFOW sei{sizeof sei};
             sei.fMask = SEE_MASK_NOCLOSEPROCESS;
             sei.hwnd = owner;

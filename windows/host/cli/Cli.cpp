@@ -90,23 +90,23 @@ void printHelp() {
         "RCTailRemote - Remote desktop over Tailscale\n"
         "\n"
         "Usage:\n"
-        "  cokacremote                         Open the RCTailRemote desktop window\n"
-        "  cokacremote open                    Open or focus the RCTailRemote desktop panel\n"
-        "  cokacremote start [--headless]      Launch host in background and wait until ready\n"
-        "  cokacremote stop                    Stop the running RCTailRemote host\n"
-        "  cokacremote status                  Show host status, URL, displays, and online peers\n"
-        "  cokacremote url                     Print this device's HTTPS remote desktop URL\n"
-        "  cokacremote password                Set or change the remote password\n"
-        "  cokacremote log [N]                 Show the latest N access log entries (default 50)\n"
-        "  cokacremote connect <peer|url> [--clean]\n"
+        "  rctailremote                         Open the RCTailRemote desktop window\n"
+        "  rctailremote open                    Open or focus the RCTailRemote desktop panel\n"
+        "  rctailremote start [--headless]      Launch host in background and wait until ready\n"
+        "  rctailremote stop                    Stop the running RCTailRemote host\n"
+        "  rctailremote status                  Show host status, URL, displays, and online peers\n"
+        "  rctailremote url                     Print this device's HTTPS remote desktop URL\n"
+        "  rctailremote password                Set or change the remote password\n"
+        "  rctailremote log [N]                 Show the latest N access log entries (default 50)\n"
+        "  rctailremote connect <peer|url> [--clean]\n"
         "                                     Open a remote desktop in Chromium/Edge --app mode\n"
-        "  cokacremote ime-capslock [on|off|status]\n"
+        "  rctailremote ime-capslock [on|off|status]\n"
         "                                     Toggle MacBook-style Caps Lock -> Hangul/Eng IME\n"
-        "  cokacremote display add [--width W] [--height H] [--hidpi]\n"
+        "  rctailremote display add [--width W] [--height H] [--hidpi]\n"
         "                                     Create or resize the virtual display\n"
-        "  cokacremote display remove          Remove the virtual display\n"
-        "  cokacremote wake <peer|mac>         Send Wake-on-LAN packet to an offline peer or MAC\n"
-        "  cokacremote --help                  Show this help message\n"
+        "  rctailremote display remove          Remove the virtual display\n"
+        "  rctailremote wake <peer|mac>         Send Wake-on-LAN packet to an offline peer or MAC\n"
+        "  rctailremote --help                  Show this help message\n"
         "\n"
         "Troubleshooting & agent guide: https://github.com/rcazussie-arch/RCTailRemote/blob/main/SKILL.md\n",
         stdout);
@@ -116,7 +116,7 @@ void printHelp() {
 int runUrl() {
     auto status = fetchStatus();
     if (!status) {
-        return fail("RCTailRemote is not running. Run `cokacremote start` first.");
+        return fail("RCTailRemote is not running. Run `rctailremote start` first.");
     }
     auto url = status->root().str("url");
     if (url.empty()) {
@@ -132,7 +132,7 @@ int runUpdate() {
     auto checkRes = localApi(L"POST", L"/api/update/check", R"({"manual":true})", 15000);
     if (checkRes.status == 0) {
         if (isHostNotRunningError(checkRes.winHttpError)) {
-            return fail("RCTailRemote is not running. Run `cokacremote start` first.");
+            return fail("RCTailRemote is not running. Run `rctailremote start` first.");
         }
         return fail(checkRes.winHttpError == ERROR_WINHTTP_TIMEOUT
                         ? "Timed out waiting for RCTailRemote host to check for updates."
@@ -167,7 +167,7 @@ int runUpdate() {
     auto installRes = localApi(L"POST", L"/api/update/install", {}, 15000);
     if (installRes.status == 0) {
         if (isHostNotRunningError(installRes.winHttpError)) {
-            return fail("RCTailRemote is not running. Run `cokacremote start` first.");
+            return fail("RCTailRemote is not running. Run `rctailremote start` first.");
         }
         return fail(installRes.winHttpError == ERROR_WINHTTP_TIMEOUT
                         ? "Timed out waiting for RCTailRemote host to start update."
@@ -203,7 +203,7 @@ std::optional<int> intFlag(const std::string& name, const std::vector<std::strin
 
 int runDirect(const std::vector<std::string>& args) {
     if (args.size() < 3) {
-        return fail("Usage: cokacremote direct on [--port N] | off | rotate-token");
+        return fail("Usage: rctailremote direct on [--port N] | off | rotate-token");
     }
     const std::string& action = args[2];
     auto payloadDoc = MutJsonDoc::object();
@@ -251,7 +251,7 @@ int runDirect(const std::vector<std::string>& args) {
         if (!saveDirectConfig(cfg, &saveErr)) {
             return fail(saveErr.empty() ? "Could not save Direct Network settings." : saveErr);
         }
-        std::fprintf(stdout, "Direct:   %s (port %d; starts on next `cokacremote start`)\n",
+        std::fprintf(stdout, "Direct:   %s (port %d; starts on next `rctailremote start`)\n",
                      cfg.enabled ? "enabled" : "disabled", cfg.port);
         if (cfg.enabled && !cfg.token.empty()) {
             auto ifaces = listDirectInterfaces();
@@ -287,13 +287,13 @@ int runDirect(const std::vector<std::string>& args) {
 
 int runDisplay(const std::vector<std::string>& args) {
     if (args.size() < 3) {
-        return fail("Usage: cokacremote display <add|remove> [--width W] [--height H] [--hidpi]");
+        return fail("Usage: rctailremote display <add|remove> [--width W] [--height H] [--hidpi]");
     }
     const auto& action = args[2];
     if (action == "remove") {
         auto res = localApi(L"DELETE", L"/api/displays/virtual", {}, 15000);
         if (res.status == 0) {
-            return fail("RCTailRemote is not running. Run `cokacremote start` first.");
+            return fail("RCTailRemote is not running. Run `rctailremote start` first.");
         }
         auto parsed = JsonDoc::parse(res.body);
         if (res.status != 200) {
@@ -328,7 +328,7 @@ int runDisplay(const std::vector<std::string>& args) {
     payloadDoc.root().set("width", width).set("height", height).set("hiDPI", hiDPI);
     auto res = localApi(L"POST", L"/api/displays", payloadDoc.dump(), 15000);
     if (res.status == 0) {
-        return fail("RCTailRemote is not running. Run `cokacremote start` first.");
+        return fail("RCTailRemote is not running. Run `rctailremote start` first.");
     }
     auto parsed = JsonDoc::parse(res.body);
     if (res.status != 200 || !parsed.isObject()) {
@@ -351,7 +351,7 @@ int runWake(const std::vector<std::string>& args) {
             if (i + 1 >= args.size()) return fail("Missing IPv4 address after --broadcast.");
             broadcastOverride = args[++i];
         } else if (arg == "--help" || arg == "-h") {
-            std::fputs("Usage: cokacremote wake <peer|mac> [--broadcast <ip>]\n", stdout);
+            std::fputs("Usage: rctailremote wake <peer|mac> [--broadcast <ip>]\n", stdout);
             std::fflush(stdout);
             return 0;
         } else if (!arg.empty() && arg[0] == '-') {
@@ -363,7 +363,7 @@ int runWake(const std::vector<std::string>& args) {
         }
     }
     if (target.empty()) {
-        return fail("Usage: cokacremote wake <peer|mac> [--broadcast <ip>]");
+        return fail("Usage: rctailremote wake <peer|mac> [--broadcast <ip>]");
     }
     if (!broadcastOverride.empty() && !wol::isValidBroadcastIPv4(broadcastOverride)) {
         return fail("Invalid broadcast IPv4 address: " + broadcastOverride);
@@ -383,7 +383,7 @@ int runWake(const std::vector<std::string>& args) {
             return 0;
         }
         return fail("No cached MAC address found for '" + target +
-                    "'. Run `cokacremote status` while the peer is online first, or pass a MAC address (XX:XX:XX:XX:XX:XX).");
+                    "'. Run `rctailremote status` while the peer is online first, or pass a MAC address (XX:XX:XX:XX:XX:XX).");
     }
 
     std::vector<TailnetPeer> onlinePeers;
@@ -443,13 +443,13 @@ std::vector<std::string> commandLineArgs() {
 
 int runLog(const std::vector<std::string>& args) {
     size_t count = 50;
-    if (args.size() > 3) return fail("Usage: cokacremote log [N]");
+    if (args.size() > 3) return fail("Usage: rctailremote log [N]");
     if (args.size() == 3) {
         size_t parsed = 0;
         const auto& s = args[2];
         auto res = std::from_chars(s.data(), s.data() + s.size(), parsed);
         if (res.ec != std::errc{} || res.ptr != s.data() + s.size() || parsed == 0 || parsed > 100000) {
-            return fail("Usage: cokacremote log [N] (1..100000)");
+            return fail("Usage: rctailremote log [N] (1..100000)");
         }
         count = parsed;
     }
@@ -473,8 +473,8 @@ int runLog(const std::vector<std::string>& args) {
 }
 
 int runOpenPanel() {
-    auto app = fs::join(executableDirectory(), L"CokacRemote.exe");
-    if (!fs::exists(app)) return fail("Could not locate CokacRemote.exe.");
+    auto app = fs::join(executableDirectory(), L"RCTailRemote.exe");
+    if (!fs::exists(app)) return fail("Could not locate RCTailRemote.exe.");
     HINSTANCE res = ShellExecuteW(nullptr, L"open", app.c_str(), L"--panel", nullptr, SW_SHOWNORMAL);
     if (reinterpret_cast<INT_PTR>(res) <= 32) return fail("Could not launch RCTailRemote panel.");
     return 0;
@@ -486,7 +486,7 @@ int runImeCapsLock(const std::vector<std::string>& args) {
         return 0;
     }
     if (args.size() != 3 || (args[2] != "on" && args[2] != "off")) {
-        return fail("Usage: cokacremote ime-capslock [on|off|status]");
+        return fail("Usage: rctailremote ime-capslock [on|off|status]");
     }
     const bool enable = (args[2] == "on");
     auto doc = MutJsonDoc::object();
@@ -544,12 +544,12 @@ int runConnect(const std::vector<std::string>& args) {
     for (size_t i = 2; i < args.size(); ++i) {
         if (args[i] == "--clean") clean = true;
         else if (args[i] == "--help" || args[i] == "-h") {
-            std::puts("Usage: cokacremote connect <peer|url> [--clean]");
+            std::puts("Usage: rctailremote connect <peer|url> [--clean]");
             return 0;
         } else if (target.empty()) target = args[i];
-        else return fail("Usage: cokacremote connect <peer|url> [--clean]");
+        else return fail("Usage: rctailremote connect <peer|url> [--clean]");
     }
-    if (target.empty()) return fail("Usage: cokacremote connect <peer|url> [--clean]");
+    if (target.empty()) return fail("Usage: rctailremote connect <peer|url> [--clean]");
 
     std::string url;
     if (target.rfind("https://", 0) == 0) {
@@ -575,7 +575,7 @@ int runConnect(const std::vector<std::string>& args) {
             if (target.find('.') != std::string::npos) {
                 url = "https://" + target + (target.find(':') == std::string::npos ? ":7443" : "");
             } else {
-                return fail("Peer '" + target + "' not found. Pass a peer name from `cokacremote status` or an https:// URL.");
+                return fail("Peer '" + target + "' not found. Pass a peer name from `rctailremote status` or an https:// URL.");
             }
         }
     }
@@ -587,7 +587,7 @@ int runConnect(const std::vector<std::string>& args) {
         if (clean) {
             PWSTR localApp = nullptr;
             if (SUCCEEDED(getKnownFolderPath(FOLDERID_LocalAppData, nullptr, &localApp)) && localApp) {
-                std::wstring profileDir = fs::join(fs::join(localApp, L"CokacRemote"), L"ViewerProfile");
+                std::wstring profileDir = fs::join(fs::join(localApp, L"RCTailRemote"), L"ViewerProfile");
                 CoTaskMemFree(localApp);
                 fs::createDirectories(profileDir);
                 params += L" --user-data-dir=\"" + profileDir + L"\" --disable-extensions";

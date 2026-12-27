@@ -1,12 +1,12 @@
 cmake_minimum_required(VERSION 3.24)
-set(COKACREMOTE_VERSION "1.4.13" CACHE STRING "Release version (e.g. 1.0.2 or v1.0.2)")
+set(COKACREMOTE_VERSION "1.4.14" CACHE STRING "Release version (e.g. 1.0.2 or v1.0.2)")
 string(REGEX REPLACE "^[vV]" "" _tv_ver "${COKACREMOTE_VERSION}")
 if(_tv_ver MATCHES "^([0-9]+\\.[0-9]+\\.[0-9]+)")
   set(TV_NUMERIC_VERSION "${CMAKE_MATCH_1}")
 else()
-  set(TV_NUMERIC_VERSION "1.4.13")
+  set(TV_NUMERIC_VERSION "1.4.14")
 endif()
-project(CokacRemoteWindows VERSION ${TV_NUMERIC_VERSION} LANGUAGES C CXX RC)
+project(RCTailRemoteWindows VERSION ${TV_NUMERIC_VERSION} LANGUAGES C CXX RC)
 function(tv_add_version_rc target desc internal orig)
   set(TV_FILE_DESCRIPTION "${desc}")
   set(TV_INTERNAL_NAME "${internal}")
@@ -26,7 +26,7 @@ if(MSVC)
     string(REGEX REPLACE "(^| )[/-]Ob[0-9]" "" ${_flag_var} "${${_flag_var}}")
   endforeach()
   set(_tv_is_mixed_target "$<OR:$<STREQUAL:$<TARGET_PROPERTY:NAME>,media>,$<STREQUAL:$<TARGET_PROPERTY:NAME>,rtc>,$<STREQUAL:$<TARGET_PROPERTY:NAME>,tailrtc>>")
-  set(_tv_is_setup_target "$<STREQUAL:$<TARGET_PROPERTY:NAME>,CokacRemote.Setup>")
+  set(_tv_is_setup_target "$<STREQUAL:$<TARGET_PROPERTY:NAME>,RCTailRemote.Setup>")
   add_compile_options(
     $<$<CONFIG:Release>:/O1>
     $<$<AND:$<CONFIG:Release>,$<NOT:${_tv_is_mixed_target}>>:/Ob0>
@@ -134,6 +134,7 @@ add_library(host STATIC
   host/TailHTTP.cpp
   host/Tailnet.cpp
   host/SettingsStore.cpp
+  host/LegacyInstall.cpp
   host/HttpClient.cpp
   host/Preferences.cpp
   host/Peer.cpp
@@ -170,7 +171,7 @@ if(NOT EXISTS "${_tv_webview2}/build/native/include/WebView2.h")
   file(ARCHIVE_EXTRACT INPUT "${_tv_webview2}.zip" DESTINATION "${_tv_webview2}")
 endif()
 
-add_executable(CokacRemote WIN32
+add_executable(RCTailRemote WIN32
   host/Main.cpp
   Packaging/Icon.rc
   panel/Panel.cpp
@@ -193,36 +194,36 @@ add_executable(CokacRemote WIN32
   installer/LzmaBcj.c
   installer/TarUnpack.c
 )
-tv_add_version_rc(CokacRemote "RCTailRemote" "CokacRemote" "CokacRemote.exe")
-target_include_directories(CokacRemote PRIVATE host panel installer ../shared)
-target_include_directories(CokacRemote SYSTEM PRIVATE "${_tv_webview2}/build/native/include")
-target_link_libraries(CokacRemote PRIVATE host comctl32 d2d1 dwrite uiautomationcore userenv
+tv_add_version_rc(RCTailRemote "RCTailRemote" "RCTailRemote" "RCTailRemote.exe")
+target_include_directories(RCTailRemote PRIVATE host panel installer ../shared)
+target_include_directories(RCTailRemote SYSTEM PRIVATE "${_tv_webview2}/build/native/include")
+target_link_libraries(RCTailRemote PRIVATE host comctl32 d2d1 dwrite uiautomationcore userenv
   "${_tv_webview2}/build/native/x64/WebView2LoaderStatic.lib")
 
-add_executable(cokacremote-cli host/cli/CliMain.c)
-tv_add_version_rc(cokacremote-cli "RCTailRemote CLI" "cokacremote" "cokacremote.com")
-target_compile_definitions(cokacremote-cli PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
-target_compile_options(cokacremote-cli PRIVATE /GS- /utf-8)
-target_link_options(cokacremote-cli PRIVATE /NODEFAULTLIB /ENTRY:mainCRTStartup /SUBSYSTEM:CONSOLE)
-target_link_libraries(cokacremote-cli PRIVATE kernel32)
-set_target_properties(cokacremote-cli PROPERTIES OUTPUT_NAME "cokacremote" SUFFIX ".com")
+add_executable(rctailremote-cli host/cli/CliMain.c)
+tv_add_version_rc(rctailremote-cli "RCTailRemote CLI" "rctailremote" "rctailremote.com")
+target_compile_definitions(rctailremote-cli PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
+target_compile_options(rctailremote-cli PRIVATE /GS- /utf-8)
+target_link_options(rctailremote-cli PRIVATE /NODEFAULTLIB /ENTRY:mainCRTStartup /SUBSYSTEM:CONSOLE)
+target_link_libraries(rctailremote-cli PRIVATE kernel32)
+set_target_properties(rctailremote-cli PROPERTIES OUTPUT_NAME "rctailremote" SUFFIX ".com")
 
 add_custom_target(sync_web ALL
-  COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_FILE_DIR:CokacRemote>/Web"
+  COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_FILE_DIR:RCTailRemote>/Web"
   COMMAND ${CMAKE_COMMAND} -E copy_directory
-    "${CMAKE_CURRENT_SOURCE_DIR}/../web" "$<TARGET_FILE_DIR:CokacRemote>/Web")
+    "${CMAKE_CURRENT_SOURCE_DIR}/../web" "$<TARGET_FILE_DIR:RCTailRemote>/Web")
 
-add_executable(CokacRemote.Setup WIN32 Packaging/Icon.rc installer/SetupBootstrap.c installer/LzmaBcj.c installer/TarUnpack.c installer/app.manifest)
-tv_add_version_rc(CokacRemote.Setup "RCTailRemote Setup" "CokacRemote.Setup" "CokacRemote-Setup.exe")
-target_compile_options(CokacRemote.Setup PRIVATE /O1 /GS- /utf-8)
-target_compile_definitions(CokacRemote.Setup PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
-target_link_options(CokacRemote.Setup PRIVATE /NODEFAULTLIB /ENTRY:wWinMainCRTStartup /SUBSYSTEM:WINDOWS /OPT:REF /OPT:ICF=10 /INCREMENTAL:NO)
-target_link_libraries(CokacRemote.Setup PRIVATE kernel32 user32)
+add_executable(RCTailRemote.Setup WIN32 Packaging/Icon.rc installer/SetupBootstrap.c installer/LzmaBcj.c installer/TarUnpack.c installer/app.manifest)
+tv_add_version_rc(RCTailRemote.Setup "RCTailRemote Setup" "RCTailRemote.Setup" "RCTailRemote-Setup.exe")
+target_compile_options(RCTailRemote.Setup PRIVATE /O1 /GS- /utf-8)
+target_compile_definitions(RCTailRemote.Setup PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
+target_link_options(RCTailRemote.Setup PRIVATE /NODEFAULTLIB /ENTRY:wWinMainCRTStartup /SUBSYSTEM:WINDOWS /OPT:REF /OPT:ICF=10 /INCREMENTAL:NO)
+target_link_libraries(RCTailRemote.Setup PRIVATE kernel32 user32)
 
 option(COKACREMOTE_HTTP_TESTS "Build isolated raw TCP HTTP contract fixture" OFF)
 if(COKACREMOTE_HTTP_TESTS)
-  add_executable(cokacremote-http-test ../tests/windows/http-test-host.cpp Packaging/Icon.rc)
-  target_link_libraries(cokacremote-http-test PRIVATE host)
+  add_executable(rctailremote-http-test ../tests/windows/http-test-host.cpp Packaging/Icon.rc)
+  target_link_libraries(rctailremote-http-test PRIVATE host)
 endif()
 
 option(COKACREMOTE_BUILD_TESTS "Build Windows unit tests" OFF)

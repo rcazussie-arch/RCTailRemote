@@ -107,7 +107,7 @@ def _read_local_key() -> str | None:
         candidates.append(Path.home() / "Library/Application Support/CokacRemote/local.key")
     elif system == "Windows":
         prog_data = os.environ.get("PROGRAMDATA", r"C:\ProgramData")
-        candidates.append(Path(prog_data) / "CokacRemote" / "local.key")
+        candidates.append(Path(prog_data) / "RCTailRemote" / "local.key")
     else:
         xdg = os.environ.get("XDG_CONFIG_HOME")
         base = Path(xdg) if xdg else (Path.home() / ".config")

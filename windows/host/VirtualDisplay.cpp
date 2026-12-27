@@ -644,7 +644,7 @@ int runInstallVddDetailed(const std::vector<std::wstring>& args, std::string* de
         }
     }
 
-    const std::wstring elevStage = fs::createProtectedStagingDir(L"CokacRemoteVDD-elev", true);
+    const std::wstring elevStage = fs::createProtectedStagingDir(L"RCTailRemoteVDD-elev", true);
     if (elevStage.empty()) return 3;
     struct StageCleanup {
         std::wstring dir;

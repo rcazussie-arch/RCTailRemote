@@ -30,7 +30,18 @@ bool serviceManaged();
 bool serviceIsSwitchedOff();
 ServiceChildExit lastServiceChildExit();
 int installService();
-int uninstallService();
+int uninstallService(); // with the one an older version left
+int uninstallCurrentService();
+
+// The service of versions up to 1.4.13, named CokacRemote.
+struct LegacyServiceStatus {
+    bool installed = false;
+    bool running = false;
+    bool switchedOff = false;
+};
+LegacyServiceStatus legacyServiceStatus();
+int uninstallLegacyService();
+bool startLegacyService();
 int startService();
 int requestStartService();
 ServiceStartResult ensureServiceRunning(bool allowElevation, const std::atomic_bool* cancel = nullptr);

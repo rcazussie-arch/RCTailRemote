@@ -29,7 +29,7 @@ constexpr size_t kClipboardMaxChars = 1024 * 1024;
 constexpr UINT kStartTimeoutMs = 20000;
 // System menu commands: multiples of 16 below 0xF000.
 constexpr UINT kMenuCapture = 0x1010, kMenuReload = 0x1020, kMenuBrowser = 0x1030, kMenuClipboard = 0x1040;
-constexpr wchar_t kUserKey[] = L"Software\\CokacRemote", kClipboardOffValue[] = L"ViewerClipboardOff";
+constexpr wchar_t kUserKey[] = L"Software\\RCTailRemote", kClipboardOffValue[] = L"ViewerClipboardOff";
 
 template <class T> class Com {
   public:
@@ -101,7 +101,7 @@ std::wstring takeString(PWSTR raw) {
 std::wstring dataFolder() {
     PWSTR local = nullptr;
     const HRESULT hr = SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local);
-    std::wstring dir = SUCCEEDED(hr) && local ? tv::fs::join(local, L"CokacRemote") : L"";
+    std::wstring dir = SUCCEEDED(hr) && local ? tv::fs::join(local, L"RCTailRemote") : L"";
     CoTaskMemFree(local);
     return dir;
 }

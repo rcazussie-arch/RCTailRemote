@@ -33,7 +33,7 @@ std::wstring knownLogsPath(REFKNOWNFOLDERID id) {
     if (FAILED(getKnownFolderPath(id, nullptr, &p)) || !p) return {};
     std::wstring base(p);
     CoTaskMemFree(p);
-    return fs::join(fs::join(fs::join(base, L"CokacRemote"), L"Logs"), L"access.log");
+    return fs::join(fs::join(fs::join(base, L"RCTailRemote"), L"Logs"), L"access.log");
 }
 
 void restrictPathToOwnerAndAdmins(const std::wstring& path) {

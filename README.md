@@ -4,7 +4,7 @@ A peer-to-peer remote desktop host for **macOS** and **Windows (x64)**. You open
 
 **Original project: [TailRemote](https://github.com/LewisOrton/tailremote)** by Lewis Orton and the TailRemote contributors. RCTailRemote builds on the [CokacRemote fork](https://github.com/kstost/cokactail) of TailRemote v2.3.1. This independent fork retains the original AGPL-3.0 license, copyright notices and commit history. See [NOTICE.md](NOTICE.md) for attribution and [CHANGELOG.md](CHANGELOG.md) for earlier releases.
 
-On Mac, only the name has changed from CokacRemote to RCTailRemote. Existing settings, the `cokacremote` command, the Windows service and the on-disk names `CokacRemote.app` and `CokacRemote.exe` stay the same.
+On Windows, the program, service, command and folders are named RCTailRemote from 1.4.14. Updating moves the password and settings over from the CokacRemote names. On Mac, existing settings, the `cokacremote` command and the on-disk name `CokacRemote.app` stay the same.
 
 ## Which computer needs the app?
 
@@ -22,7 +22,7 @@ For access in both directions, set up each computer as a host. Always use the de
 ## What this fork changes
 
 - **A remote password is required.** Every remote connection must enter a password set on the host before it can see the screen, send input, use the clipboard or transfer files. Until one is set, remote access is refused. Details and limits are in [SECURITY.md](SECURITY.md).
-- **An access log.** Run `cokacremote log` to see sign-ins and session start and end times. The host writes to `~/Library/Logs/CokacRemote/access.log` on macOS, `%LOCALAPPDATA%\CokacRemote\Logs\access.log` on Windows, or `%ProgramData%\CokacRemote\Logs\access.log` in Windows service mode.
+- **An access log.** Run `cokacremote log` (`rctailremote log` on Windows) to see sign-ins and session start and end times. The host writes to `~/Library/Logs/CokacRemote/access.log` on macOS, `%LOCALAPPDATA%\RCTailRemote\Logs\access.log` on Windows, or `%ProgramData%\RCTailRemote\Logs\access.log` in Windows service mode.
 - **Tailscale only.** Direct Network (LAN / other VPN) mode is disabled, because it would carry the password over plain HTTP. Media UDP sockets are bound directly to the Tailscale interface (`IP_BOUND_IF` on macOS, `IP_UNICAST_IF` + `WSARecvMsg` `IP_PKTINFO`/`IPV6_PKTINFO` on Windows).
 - **No auto-update.** The host never contacts an update server. Check [RCTailRemote releases](https://github.com/rcazussie-arch/RCTailRemote/releases) for published builds.
 - **Locale packs are served by the host** instead of a CDN.
@@ -49,8 +49,8 @@ open ~/Applications/CokacRemote.app
 
 ```powershell
 # Windows x64 (Visual Studio C++ Build Tools + Windows 10/11 SDK + Ninja/CMake)
-.\windows\build.ps1 -Architecture x64 -Version 1.4.13
-.\windows\release.ps1 -Architecture x64 -Version 1.4.13 -LocalTestSign -OutputDir .\dist\local-test
+.\windows\build.ps1 -Architecture x64 -Version 1.4.14
+.\windows\release.ps1 -Architecture x64 -Version 1.4.14 -LocalTestSign -OutputDir .\dist\local-test
 ```
 
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for signing and tests.
@@ -62,13 +62,14 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for signing and tests.
 3. Open the address shown in the hub window (`https://<host>.<tailnet>.ts.net:7443`) in a browser on the other device and enter the password. If the Windows app is already running on this device, you can also choose the host under **Remote · Control another computer**.
 
 ```sh
+# On Windows the command is rctailremote
 cokacremote start                  # Start the host and print its address
 cokacremote password               # Set or change the remote password
 cokacremote log [N]                # Show recent sign-ins and remote sessions
 cokacremote status                 # Address, displays, permissions, sessions and peers
-cokacremote open                   # (Windows) Open or focus the desktop panel
-cokacremote connect <peer> --clean # (Windows) Open peer in extension-free --app window
-cokacremote ime-capslock on|off    # (Windows) Toggle MacBook-style Caps Lock -> 한/영
+rctailremote open                   # (Windows) Open or focus the desktop panel
+rctailremote connect <peer> --clean # (Windows) Open peer in extension-free --app window
+rctailremote ime-capslock on|off    # (Windows) Toggle MacBook-style Caps Lock -> 한/영
 cokacremote stop                   # Stop the host
 ```
 

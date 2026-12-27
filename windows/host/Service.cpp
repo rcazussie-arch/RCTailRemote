@@ -1,4 +1,5 @@
 #include "Service.h"
+#include "LegacyInstall.h"
 #include "ServerControl.h"
 #include "SetupError.h"
 #include "media/DesktopSync.h"
@@ -19,14 +20,14 @@
 
 namespace tv {
 namespace {
-constexpr wchar_t kServiceName[] = L"CokacRemote";
+constexpr wchar_t kServiceName[] = L"RCTailRemote";
 constexpr wchar_t kServiceDisplay[] = L"RCTailRemote Remote Unlock Service";
 constexpr wchar_t kServiceDesc[] = L"Allows RCTailRemote to stream and unlock the Windows lock screen and UAC prompts.";
 constexpr wchar_t kServiceDeps[] = L"Tcpip\0";
 static_assert(sizeof(kServiceDeps) == 7 * sizeof(wchar_t));
 constexpr wchar_t kStopEventName[] = L"Global\\CokacRemote.ServiceStop";
 constexpr wchar_t kSasEventName[] = L"Global\\CokacRemote.SendSAS";
-constexpr wchar_t kServiceDiagKey[] = L"SOFTWARE\\CokacRemote\\ServiceDiag";
+constexpr wchar_t kServiceDiagKey[] = L"SOFTWARE\\RCTailRemote\\ServiceDiag";
 
 struct ScHandle {
     SC_HANDLE h = nullptr;
@@ -102,7 +103,7 @@ HANDLE launchHostInSession(DWORD sessionId) {
         return nullptr;
 
     std::wstring dir = executableDirectory();
-    std::wstring cmd = L"\"" + fs::join(dir, L"CokacRemote.exe") + L"\" --host";
+    std::wstring cmd = L"\"" + fs::join(dir, L"RCTailRemote.exe") + L"\" --host";
     wchar_t desktop[] = L"winsta0\\default";
     STARTUPINFOW si{};
     si.cb = sizeof(si);
@@ -222,7 +223,7 @@ VOID WINAPI serviceMain(DWORD, LPWSTR*) {
     }
 
     reportStatus(SERVICE_RUNNING);
-    ensureFirewallRules(fs::join(executableDirectory(), L"CokacRemote.exe"));
+    ensureFirewallRules(fs::join(executableDirectory(), L"RCTailRemote.exe"));
     WinHandle sasEvt{ensureSoftwareSasPolicy() ? createSystemOnlyEvent(kSasEventName) : nullptr};
 
     HANDLE child = nullptr;
@@ -469,13 +470,16 @@ bool serviceIsSwitchedOff() {
 
 int installService() {
     const std::wstring exeDir = executableDirectory();
-    const std::wstring exePath = fs::join(exeDir, L"CokacRemote.exe");
+    const std::wstring exePath = fs::join(exeDir, L"RCTailRemote.exe");
     if (!fs::isTrustedServiceExecutable(exePath)) {
         std::fprintf(stderr, "Refusing to install service from an unprotected path.\n");
         return static_cast<int>(packSetupError(SetupStage::ServiceConfig, ERROR_ACCESS_DENIED));
     }
     // An install or update must not turn a switched-off server back on.
-    const bool keepOff = serviceInstalled() ? serviceIsSwitchedOff() : userServerSwitchedOff();
+    const auto before = legacyServiceStatus();
+    const bool keepOff = serviceInstalled()  ? serviceIsSwitchedOff()
+                       : before.installed    ? before.switchedOff
+                                             : userServerSwitchedOff();
     stopUserHost();
     ensureFirewallRules(exePath);
     std::wstring binPath = L"\"" + exePath + L"\" --service";
@@ -544,10 +548,10 @@ int installService() {
     return static_cast<int>(runInstallServiceFlow(ops, keepOff));
 }
 
-int uninstallService() {
+int uninstallServiceNamed(const wchar_t* name) {
     ScHandle scm{OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT)};
     if (!scm) return static_cast<int>(packSetupError(SetupStage::ServiceOpenScm, GetLastError()));
-    ScHandle svc{OpenServiceW(scm, kServiceName, SERVICE_STOP | SERVICE_QUERY_STATUS | DELETE)};
+    ScHandle svc{OpenServiceW(scm, name, SERVICE_STOP | SERVICE_QUERY_STATUS | DELETE)};
     if (!svc) {
         const DWORD err = GetLastError();
         return err == ERROR_SERVICE_DOES_NOT_EXIST
@@ -572,6 +576,35 @@ int uninstallService() {
         }
     }
     return 0;
+}
+
+int uninstallCurrentService() { return uninstallServiceNamed(kServiceName); }
+
+int uninstallService() {
+    const int rc = uninstallCurrentService();
+    return rc ? rc : uninstallServiceNamed(legacy::kName);
+}
+
+LegacyServiceStatus legacyServiceStatus() {
+    LegacyServiceStatus out;
+    ScHandle scm{OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT)};
+    if (!scm) return out;
+    ScHandle svc{OpenServiceW(scm, legacy::kName, SERVICE_QUERY_STATUS | SERVICE_QUERY_CONFIG)};
+    SERVICE_STATUS_PROCESS ssp{};
+    if (!svc || !queryServiceStatus(svc, ssp)) return out;
+    out.installed = true;
+    out.running = ssp.dwCurrentState != SERVICE_STOPPED && ssp.dwCurrentState != SERVICE_STOP_PENDING;
+    out.switchedOff = isServiceSwitchedOff(svc);
+    return out;
+}
+
+int uninstallLegacyService() { return uninstallServiceNamed(legacy::kName); }
+
+bool startLegacyService() {
+    ScHandle scm{OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT)};
+    if (!scm) return false;
+    ScHandle svc{OpenServiceW(scm, legacy::kName, SERVICE_START)};
+    return svc && (StartServiceW(svc, 0, nullptr) || GetLastError() == ERROR_SERVICE_ALREADY_RUNNING);
 }
 
 int startService() {
@@ -601,7 +634,7 @@ int startService() {
 }
 
 int requestStartService() {
-    auto exe = fs::join(executableDirectory(), L"CokacRemote.exe");
+    auto exe = fs::join(executableDirectory(), L"RCTailRemote.exe");
     if (!fs::exists(exe)) return 1;
     ScopedStaCom com;
     SHELLEXECUTEINFOW sei{sizeof(sei)};
@@ -719,9 +752,9 @@ ServiceStartResult ensureServiceRunning(bool allowElevation, const std::atomic_b
             return {ServiceStartStatus::Failed, "Administrator privileges are required to start the RCTailRemote service."};
         }
         auto dir = executableDirectory();
-        auto exe = fs::join(dir, L"CokacRemote.exe");
+        auto exe = fs::join(dir, L"RCTailRemote.exe");
         if (!fs::exists(exe)) {
-            return {ServiceStartStatus::Failed, "Could not locate CokacRemote.exe."};
+            return {ServiceStartStatus::Failed, "Could not locate RCTailRemote.exe."};
         }
         std::wstring cmd = L"\"" + exe + L"\" --request-start-service";
         STARTUPINFOW si{sizeof(si)};

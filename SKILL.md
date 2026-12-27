@@ -5,7 +5,7 @@ description: Autonomously install, configure networking, start, inspect, and tro
 
 # RCTailRemote Agent Skill
 
-RCTailRemote is an AGPL-3.0 remote desktop host based on [TailRemote](https://github.com/LewisOrton/tailremote) by Lewis Orton via [CokacRemote](https://github.com/kstost/cokactail). On Mac only the name changed. Install the host on the computer being controlled. The remote uses a browser on the same Tailscale network and the host’s remote password. See the [connection guide](macos/Packaging/Connection-Guide.txt).
+RCTailRemote is an AGPL-3.0 remote desktop host based on [TailRemote](https://github.com/LewisOrton/tailremote) by Lewis Orton via [CokacRemote](https://github.com/kstost/cokactail). On Mac only the displayed name changed. On Windows the command is `rctailremote`; read `cokacremote` below as that. Install the host on the computer being controlled. The remote uses a browser on the same Tailscale network and the host’s remote password. See the [connection guide](macos/Packaging/Connection-Guide.txt).
 
 ## Principles
 - **Reply in the user’s language.** Check which computer is the host first. For Windows 10/11 x64 hosts follow [the Windows guide](windows/README.md). The Mac instructions below apply to Apple Silicon with macOS 13 or later. A device used only as a remote needs no host installation.

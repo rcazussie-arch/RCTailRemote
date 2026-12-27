@@ -12,7 +12,7 @@ namespace {
 
 bool launchAppDetached(const wchar_t* arg) {
     auto dir = executableDirectory();
-    auto exe = fs::join(dir, L"CokacRemote.exe");
+    auto exe = fs::join(dir, L"RCTailRemote.exe");
     if (!fs::exists(exe)) return false;
     std::wstring cmd = L"\"" + exe + L"\"";
     if (arg && *arg) {
@@ -49,9 +49,9 @@ void ensureTrayRunning() {
 bool stopWindowsServiceIfRunning(bool& attempted, std::string& errOut) {
     SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
     if (!scm) return false;
-    SC_HANDLE svc = OpenServiceW(scm, L"CokacRemote", SERVICE_QUERY_STATUS | SERVICE_STOP);
+    SC_HANDLE svc = OpenServiceW(scm, L"RCTailRemote", SERVICE_QUERY_STATUS | SERVICE_STOP);
     bool canStop = (svc != nullptr);
-    if (!svc) svc = OpenServiceW(scm, L"CokacRemote", SERVICE_QUERY_STATUS);
+    if (!svc) svc = OpenServiceW(scm, L"RCTailRemote", SERVICE_QUERY_STATUS);
     if (!svc) {
         CloseServiceHandle(scm);
         return false;
@@ -80,7 +80,7 @@ bool stopWindowsServiceIfRunning(bool& attempted, std::string& errOut) {
         sei.fMask = SEE_MASK_NOCLOSEPROCESS;
         sei.lpVerb = L"runas";
         sei.lpFile = scExe.c_str();
-        sei.lpParameters = L"stop CokacRemote";
+        sei.lpParameters = L"stop RCTailRemote";
         sei.nShow = SW_HIDE;
         if (ShellExecuteExW(&sei)) {
             if (sei.hProcess) {
@@ -119,9 +119,9 @@ int runStart() {
         return emitStatus(*status, false);
     }
 
-    auto exe = fs::join(executableDirectory(), L"CokacRemote.exe");
+    auto exe = fs::join(executableDirectory(), L"RCTailRemote.exe");
     if (!fs::exists(exe)) {
-        return fail("Could not locate CokacRemote.exe");
+        return fail("Could not locate RCTailRemote.exe");
     }
     // An explicit start also turns the server switch back on.
     if (serverSwitchedOff()) {
@@ -139,7 +139,7 @@ int runStart() {
         }
     }
     if (!launchTrayDetached()) {
-        return fail("Could not launch CokacRemote.exe");
+        return fail("Could not launch RCTailRemote.exe");
     }
 
     std::optional<JsonDoc> lastStatus;

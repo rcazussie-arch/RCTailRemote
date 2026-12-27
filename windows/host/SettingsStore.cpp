@@ -1,4 +1,5 @@
 #include "SettingsStore.h"
+#include "LegacyInstall.h"
 #include "WinFs.h"
 #include <windows.h>
 #include <aclapi.h>
@@ -27,26 +28,26 @@ bool isRunningAsSystem() {
     return isMember != FALSE;
 }
 
-std::wstring knownFolderPath(REFKNOWNFOLDERID id, HANDLE token = nullptr) {
+std::wstring knownFolderPath(REFKNOWNFOLDERID id, HANDLE token = nullptr, const wchar_t* name = L"RCTailRemote") {
     PWSTR p = nullptr;
     HRESULT hr = getKnownFolderPath(id, token, &p);
     if (FAILED(hr) || !p)
         return {};
     std::wstring dir(p);
     CoTaskMemFree(p);
-    return fs::join(fs::join(dir, L"CokacRemote"), L"settings.json");
+    return fs::join(fs::join(dir, name), L"settings.json");
 }
 
 // Resolves the logged-in user's LocalAppData settings path even when running as SYSTEM
 // (used for one-time migration into ProgramData).
 std::wstring legacyUserSettingsPath() {
     if (!isRunningAsSystem()) {
-        return knownFolderPath(FOLDERID_LocalAppData, nullptr);
+        return knownFolderPath(FOLDERID_LocalAppData, nullptr, legacy::kName);
     }
     HANDLE userToken = nullptr;
     DWORD sessionId = WTSGetActiveConsoleSessionId();
     if (sessionId != 0xFFFFFFFF && WTSQueryUserToken(sessionId, &userToken)) {
-        auto path = knownFolderPath(FOLDERID_LocalAppData, userToken);
+        auto path = knownFolderPath(FOLDERID_LocalAppData, userToken, legacy::kName);
         CloseHandle(userToken);
         return path;
     }
@@ -331,8 +332,35 @@ std::string readFileBytes(const std::wstring& path) {
     return out;
 }
 
+std::wstring legacyMachinePath() {
+    return knownFolderPath(FOLDERID_ProgramData, nullptr, legacy::kName);
+}
+
+// Held to the same checks as the current file.
+std::string readLegacyMachineBytes() {
+    const auto path = legacyMachinePath();
+    if (path.empty() || !fs::exists(path)) return {};
+    const auto parent = fs::parentPath(path);
+    if (isPathReparsePoint(parent) || isPathReparsePoint(path) || !ensurePrivateMachineDirAcl(parent, path)) return {};
+    return readFileBytes(path);
+}
+
+bool hasContent(const std::wstring& path) {
+    uint64_t size = 0;
+    return !path.empty() && fs::fileSize(path, size) && size > 0;
+}
+
+bool isNewer(const std::wstring& a, const std::wstring& b) {
+    WIN32_FILE_ATTRIBUTE_DATA first{}, second{};
+    return GetFileAttributesExW(a.c_str(), GetFileExInfoStandard, &first) &&
+           GetFileAttributesExW(b.c_str(), GetFileExInfoStandard, &second) &&
+           CompareFileTime(&first.ftLastWriteTime, &second.ftLastWriteTime) > 0;
+}
+
 std::string readSettingsBytes(const std::wstring& primary) {
     auto text = readFileBytes(primary);
+    if (!text.empty()) return text;
+    text = readLegacyMachineBytes();
     if (!text.empty()) return text;
     // One-time read fallback when migrating an older LocalAppData config into ProgramData.
     return readFileBytes(legacyUserSettingsPath());
@@ -436,6 +464,43 @@ bool update(const std::function<void(MutJsonVal)>& mutate, std::string* err) {
         return false;
     }
     return true;
+}
+
+Adopt adoptLegacy(std::string* err) {
+    const auto path = resolveSettingsPath();
+    const auto old = legacyMachinePath();
+    // Newer settings under the old name: an older version was used again after an earlier move.
+    const bool stale = hasContent(path) && hasContent(old) && isNewer(old, path);
+    if (!stale && (hasContent(path) || (!hasContent(old) && !hasContent(legacyUserSettingsPath()))))
+        return Adopt::Nothing;
+    {
+        std::lock_guard lock(gSettingsMutex);
+        // Never write an empty file over settings that are there but could not be read.
+        if (!JsonDoc::parse(stale ? readLegacyMachineBytes() : readSettingsBytes(path)).isObject()) {
+            if (err) *err = "Could not read the existing settings";
+            return Adopt::Failed;
+        }
+        if (stale && !isPathReparsePoint(fs::parentPath(path))) DeleteFileW(path.c_str());
+    }
+    return update([](MutJsonVal) {}, err) ? Adopt::Moved : Adopt::Failed;
+}
+
+void discardAdopted() {
+    std::lock_guard lock(gSettingsMutex);
+    const auto path = resolveSettingsPath();
+    if (!isPathReparsePoint(fs::parentPath(path))) DeleteFileW(path.c_str());
+}
+
+void removeLegacy() {
+    std::lock_guard lock(gSettingsMutex);
+    const auto path = legacyMachinePath();
+    if (path.empty()) return;
+    const auto parent = fs::parentPath(path);
+    if (!fs::isDirectory(parent) || isPathReparsePoint(parent)) return;
+    if (fs::exists(path) && !hasContent(resolveSettingsPath())) return;
+    DeleteFileW(path.c_str());
+    DeleteFileW(fs::join(parent, L"local.key").c_str());
+    RemoveDirectoryW(parent.c_str()); // only when empty
 }
 
 std::string generateLocalKey() {

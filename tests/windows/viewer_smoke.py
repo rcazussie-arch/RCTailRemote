@@ -21,7 +21,7 @@ from ctypes import wintypes
 from urllib.parse import parse_qs, urlsplit
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-LOG = pathlib.Path(os.environ["LOCALAPPDATA"], "CokacRemote", "viewer.log")
+LOG = pathlib.Path(os.environ["LOCALAPPDATA"], "RCTailRemote", "viewer.log")
 user32, gdi32 = ctypes.WinDLL("user32"), ctypes.WinDLL("gdi32")
 user32.SetProcessDPIAware()
 user32.FindWindowW.restype = user32.GetForegroundWindow.restype = wintypes.HWND

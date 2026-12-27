@@ -1,8 +1,8 @@
 [CmdletBinding()]
 param(
     [ValidateSet('x64')][string]$Architecture='x64',
-    [string]$Version='1.4.13',
-    [string]$Cache=(Join-Path $env:LOCALAPPDATA 'CokacRemoteBuild'),
+    [string]$Version='1.4.14',
+    [string]$Cache=(Join-Path $env:LOCALAPPDATA 'RCTailRemoteBuild'),
     [string]$OutputDir=(Join-Path (Split-Path $PSScriptRoot -Parent) 'dist'),
     [string]$SignThumbprint=$env:SIGN_THUMBPRINT,
     [switch]$LocalTestSign,
@@ -114,7 +114,7 @@ if ($SkipBuild) {
     $buildArgs=@{ Architecture=$Architecture; Version=$Version; Cache=$Cache }
     $out=(& "$PSScriptRoot/build.ps1" @buildArgs | Select-Object -Last 1)
 }
-$exePath=Join-Path $out 'CokacRemote.exe'
+$exePath=Join-Path $out 'RCTailRemote.exe'
 if (!(Test-Path -LiteralPath $exePath)) {
     throw "Release binaries not found in $out"
 }
@@ -123,12 +123,12 @@ if ($expectedVer -match '^(\d+\.\d+\.\d+)') {
     $numericVer=$Matches[1]
     $actualVer=(Get-Item -LiteralPath $exePath).VersionInfo.FileVersion
     if (-not $actualVer -or ($actualVer -ne $numericVer -and -not $actualVer.StartsWith("$numericVer."))) {
-        throw "CokacRemote.exe FileVersion mismatch: expected $numericVer, got '$actualVer'"
+        throw "RCTailRemote.exe FileVersion mismatch: expected $numericVer, got '$actualVer'"
     }
 }
 
 New-Item -ItemType Directory -Force $OutputDir | Out-Null
-$stage=Join-Path ([System.IO.Path]::GetTempPath()) ("CokacRemote-stage-" + [System.Guid]::NewGuid().ToString('N'))
+$stage=Join-Path ([System.IO.Path]::GetTempPath()) ("RCTailRemote-stage-" + [System.Guid]::NewGuid().ToString('N'))
 $bundle=Join-Path $stage 'RCTailRemote'
 New-Item -ItemType Directory -Force $bundle | Out-Null
 $testCert = $null
@@ -149,7 +149,7 @@ try {
         $testPfx = Join-Path $stage 'local-test.pfx'
         [IO.File]::WriteAllBytes($testPfx, $testCert.Export([Security.Cryptography.X509Certificates.X509ContentType]::Pfx, $testPassword))
     }
-    $required=@('CokacRemote.exe','cokacremote.com')
+    $required=@('RCTailRemote.exe','rctailremote.com')
     foreach($name in $required){
         $src=Join-Path $out $name
         if(!(Test-Path -LiteralPath $src)){ throw "Missing required release file: $src" }
@@ -289,16 +289,16 @@ else:
     }
     Write-Output $zipPath
 
-    $setupSrc=Join-Path $out 'CokacRemote.Setup.exe'
+    $setupSrc=Join-Path $out 'RCTailRemote.Setup.exe'
     if(Test-Path -LiteralPath $setupSrc){
         $setupPath=Join-Path (Resolve-Path $OutputDir).Path "RCTailRemote-$Version-windows-$Architecture$suffix-setup.exe"
         $setupStage=Join-Path $stage 'setup.exe'
         Copy-Item -LiteralPath $setupSrc -Destination $setupStage -Force
-        if (-not ('CokacRemoteResEmbed' -as [type])) {
+        if (-not ('RCTailRemoteResEmbed' -as [type])) {
             Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
-public static class CokacRemoteResEmbed {
+public static class RCTailRemoteResEmbed {
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     public static extern IntPtr BeginUpdateResourceW(string pFileName, bool bDeleteExistingResources);
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
@@ -381,16 +381,16 @@ with open(dst_path, "wb") as f:
             } else { Write-Warning 'test_lzma_bcj.exe not built (-UnitTests); payload round-trip not verified.' }
         }
         $payloadBytes=[System.IO.File]::ReadAllBytes($lzmaPath)
-        $hUpd=[CokacRemoteResEmbed]::BeginUpdateResourceW($setupStage, $false)
+        $hUpd=[RCTailRemoteResEmbed]::BeginUpdateResourceW($setupStage, $false)
         if ($hUpd -eq [IntPtr]::Zero) {
             throw "BeginUpdateResourceW failed for $setupStage (err=$([System.Runtime.InteropServices.Marshal]::GetLastWin32Error()))"
         }
-        $ok=[CokacRemoteResEmbed]::UpdateResourceW($hUpd, [IntPtr]10, [IntPtr]201, 0, $payloadBytes, [uint32]$payloadBytes.Length)
+        $ok=[RCTailRemoteResEmbed]::UpdateResourceW($hUpd, [IntPtr]10, [IntPtr]201, 0, $payloadBytes, [uint32]$payloadBytes.Length)
         if (-not $ok) {
-            [void][CokacRemoteResEmbed]::EndUpdateResourceW($hUpd, $true)
+            [void][RCTailRemoteResEmbed]::EndUpdateResourceW($hUpd, $true)
             throw "UpdateResourceW failed for $setupStage (err=$([System.Runtime.InteropServices.Marshal]::GetLastWin32Error()))"
         }
-        if (-not [CokacRemoteResEmbed]::EndUpdateResourceW($hUpd, $false)) {
+        if (-not [RCTailRemoteResEmbed]::EndUpdateResourceW($hUpd, $false)) {
             throw "EndUpdateResourceW failed for $setupStage (err=$([System.Runtime.InteropServices.Marshal]::GetLastWin32Error()))"
         }
         Invoke-CodeSign $setupStage
@@ -398,7 +398,7 @@ with open(dst_path, "wb") as f:
         Write-Output $setupPath
     }
 
-    $binBytes = (Get-Item -LiteralPath (Join-Path $bundle 'CokacRemote.exe')).Length
+    $binBytes = (Get-Item -LiteralPath (Join-Path $bundle 'RCTailRemote.exe')).Length
     $webBytes = ((Get-ChildItem -LiteralPath (Join-Path $bundle 'Web') -File -Recurse | Measure-Object -Property Length -Sum).Sum)
     if ($null -eq $webBytes) { $webBytes = 0 }
     $installerBytes = if ($setupPath -and (Test-Path -LiteralPath $setupPath)) { (Get-Item -LiteralPath $setupPath).Length } else { 0 }
