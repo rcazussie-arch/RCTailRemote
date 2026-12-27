@@ -1,6 +1,8 @@
 # RCTailRemote
 
-A peer-to-peer remote desktop host for **macOS** and **Windows (x64)**. You open the host's address in a browser on another device of your Tailscale network, enter the host's password, and control the desktop.
+[한국어 설명](README.ko.md) · [Download](https://github.com/rcazussie-arch/RCTailRemote/releases/latest) · [Changes](CHANGELOG.md)
+
+Remote desktop for **macOS** and **Windows (x64)** over your own Tailscale network. Install it on the computer you want to control, set a password, and connect from the app on another Mac or PC, or from any browser.
 
 **Original project: [TailRemote](https://github.com/LewisOrton/tailremote)** by Lewis Orton and the TailRemote contributors. RCTailRemote builds on the [CokacRemote fork](https://github.com/kstost/cokactail) of TailRemote v2.3.1. This independent fork retains the original AGPL-3.0 license, copyright notices and commit history. See [NOTICE.md](NOTICE.md) for attribution and [CHANGELOG.md](CHANGELOG.md) for earlier releases.
 
@@ -8,9 +10,9 @@ From 1.4.14 the program, command, service and folders are named RCTailRemote on 
 
 ## Which computer needs the app?
 
-Install RCTailRemote on the **host**, the computer whose screen you want to control. On the **remote**, the device in your hands, use a browser. Connect both devices to the same Tailscale network.
+Install RCTailRemote on the **host**, the computer whose screen you want to control. On the **remote**, the device in your hands, a browser is enough. With RCTailRemote installed there too, the remote screen opens in the app's own window, which also sends system shortcuts. Connect both devices to the same Tailscale network.
 
-| Remote (your browser) | Host (install RCTailRemote here) |
+| Remote (app or browser) | Host (install RCTailRemote here) |
 | --- | --- |
 | MacBook | Windows PC |
 | Windows PC | Mac mini |
@@ -31,13 +33,22 @@ For access in both directions, set up each computer as a host. Always use the de
 
 Upstream's native iOS, Android and Steam apps are not expected to work with this fork, since they do not know the password step. Use a browser.
 
-For macOS there is also **[CokacRemote Viewer](https://github.com/kstost/cokactail-viewer)**, a small separate app that opens the host's web viewer in its own window and sends every key, including system shortcuts, to the remote desktop.
+## The app's own window
 
-On Windows, the RCTailRemote app does this itself since 1.4.13: **Connect** opens the remote screen in its own window, sends system shortcuts such as `Alt+Tab` and the Windows key to the host, and shares copied text both ways.
+Choose a computer in the app (**My Devices** on a Mac, **Remote · Control another computer** on Windows) and its screen opens in a window of the app instead of a browser.
+
+| | Mac (since 1.4.14) | Windows (since 1.4.13) |
+| --- | --- | --- |
+| Goes to the remote computer | `Command-Tab`, `Command-Space`, `Command-Q`, `Control`-arrows, screenshots, F1 to F12 | Windows key, `Alt+Tab`, `Alt+F4`, `Ctrl+Esc`, `Print Screen` |
+| Gives the keyboard back | `Control-Option-Shift-Command-Esc` | `Ctrl+Alt+Shift+Win+Esc` |
+| Settings | **Remote Screen** in the menu bar | Right-click the title bar |
+| Needs | Accessibility permission | Microsoft Edge WebView2 |
+
+Copied text is shared both ways without a paste key, starting with what is on your clipboard when you connect. Text that a password manager marks as private is not sent, but a password you copy yourself is. You can turn sharing off in the same menu. Images need the paste key. In the Mac window, files sent from the remote computer cannot be downloaded yet; choose **Open in Browser** for that.
 
 ## Download
 
-Build locally using the instructions below or check [RCTailRemote releases](https://github.com/rcazussie-arch/RCTailRemote/releases). Packages marked local-test are self-signed for testing.
+Get the [latest release](https://github.com/rcazussie-arch/RCTailRemote/releases/latest) or build it yourself as described below. The packages carry no paid certificate: the Windows files (`local-test`) are self-signed and the Mac file (`not-notarized`) is not notarized by Apple, so both systems warn when you first open them. Compare the SHA-256 sums on the release page.
 
 ## Build
 
@@ -59,7 +70,7 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for signing and tests.
 
 1. Install [Tailscale](https://tailscale.com) on the host and on the device you will connect from, signed in to the same tailnet.
 2. On the host, start RCTailRemote and set a remote password in the window footer or with `rctailremote password`. On a Mac host, grant Screen Recording and Accessibility.
-3. Open the address shown in the hub window (`https://<host>.<tailnet>.ts.net:7443`) in a browser on the other device and enter the password. If the Windows app is already running on this device, you can also choose the host under **Remote · Control another computer**.
+3. Open the address shown in the hub window (`https://<host>.<tailnet>.ts.net:7443`) in a browser on the other device, or choose the host in the RCTailRemote app there, and enter the password.
 
 ```sh
 rctailremote start                  # Start the host and print its address

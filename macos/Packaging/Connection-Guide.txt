@@ -4,8 +4,9 @@ RCTailRemote 연결 안내 / Connection guide
 설정은 옮겨지지 않으니 비밀번호를 다시 정하세요.
 
 호스트는 화면을 보여 주고 제어를 받는 컴퓨터입니다.
-리모트는 그 화면을 보며 조작하는 기기입니다. 브라우저로 접속하므로
-RCTailRemote를 따로 설치할 필요가 없습니다.
+리모트는 그 화면을 보며 조작하는 기기입니다. 브라우저만 있어도 됩니다.
+리모트에도 RCTailRemote를 설치하면 앱의 전용 창으로 열려
+시스템 단축키와 클립보드 자동 공유를 쓸 수 있습니다.
 
 리모트(내 브라우저) → 호스트(제어할 컴퓨터)
   Windows → Mac      Mac에 RCTailRemote를 설치합니다.
@@ -30,7 +31,9 @@ If you used 1.4.13 or earlier (CokacRemote), remove it before installing.
 Settings are not carried over: set the password again.
 
 The host shares its screen and accepts input. The remote is the device
-you control it from. A browser is enough on that device.
+you control it from. A browser is enough on that device. With RCTailRemote
+installed there too, the app's own window also sends system shortcuts and
+shares copied text.
 
 Remote (your browser) → Host (computer to control)
   Windows → Mac      Install RCTailRemote on the Mac.
