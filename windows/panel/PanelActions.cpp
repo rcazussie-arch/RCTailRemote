@@ -36,7 +36,7 @@ bool focusExistingPeerWindow(const std::wstring &peerName) {
             auto lower = toLowerCopy(title);
             const std::wstring prefix = c->needle + L" \u00B7 ";
             const std::wstring tightPrefix = c->needle + L" \u00B7";
-            if (lower.find(L"cokacremote") != std::wstring::npos &&
+            if ((lower.find(L"rctailremote") != std::wstring::npos || lower.find(L"cokacremote") != std::wstring::npos) &&
                 (lower.rfind(prefix, 0) == 0 || lower.rfind(tightPrefix, 0) == 0)) {
                 c->found = hwnd;
                 return FALSE;
@@ -419,6 +419,13 @@ bool openUrl(const std::wstring &url, bool appMode) {
     return (INT_PTR)ShellExecuteW(window, nullptr, url.c_str(), nullptr, nullptr, SW_SHOWNORMAL) > 32;
 }
 
+// The viewer window falls back to the browser by itself when WebView2 is missing.
+static bool openViewer(const std::wstring &url) {
+    const std::wstring app = tv::fs::join(tv::executableDirectory(), L"CokacRemote.exe");
+    const std::wstring args = L"--viewer \"" + url + L"\"";
+    return (INT_PTR)ShellExecuteW(window, L"open", app.c_str(), args.c_str(), nullptr, SW_SHOWNORMAL) > 32;
+}
+
 void connectPeer(size_t i) {
     if (i >= peers.size())
         return;
@@ -442,7 +449,7 @@ void connectPeer(size_t i) {
         return;
     }
     auto url = L"https://" + peers[i].dns + L":7443";
-    if (openUrl(url, /*appMode=*/true)) {
+    if (openViewer(url) || openUrl(url, /*appMode=*/true)) {
         armCooldown(3000);
     } else {
         MessageBoxW(window, T(tv::i18n::Key::ErrOpenBrowser).c_str(), T(tv::i18n::Key::AppTitle).c_str(),

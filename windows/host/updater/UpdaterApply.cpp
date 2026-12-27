@@ -615,6 +615,9 @@ int runApplyUpdate(const std::vector<std::wstring>& args) {
     if (HWND panelWnd = FindWindowW(L"CokacRemote.NativePanel", nullptr)) {
         PostMessageW(panelWnd, WM_CLOSE, 0, 0);
     }
+    for (HWND viewer = nullptr; (viewer = FindWindowExW(nullptr, viewer, L"RCTailRemote.Viewer", nullptr));) {
+        PostMessageW(viewer, WM_CLOSE, 0, 0);
+    }
 
     waitForPid(panelPid, 10000);
     waitForTargetDirProcesses(targetDir, 15000);

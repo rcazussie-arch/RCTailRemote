@@ -4,11 +4,12 @@ RCTailRemote is licensed under the **GNU Affero General Public License v3.0 (AGP
 
 RCTailRemote is a modified version of CokacRemote (https://github.com/kstost/cokactail), which is a modified version of TailRemote (https://github.com/LewisOrton/tailremote) by Lewis Orton and the TailRemote contributors. CokacRemote was modified starting 19 December 2026 and RCTailRemote starting 25 December 2026. See [NOTICE.md](NOTICE.md). The corresponding source is at https://github.com/rcazussie-arch/RCTailRemote.
 
-RCTailRemote links against the following third-party open-source library:
+RCTailRemote links against the following third-party open-source libraries:
 
 | Component | Platform | License | Source |
 |---|---|---|---|
 | **Mbed TLS** | macOS, Windows | Apache-2.0 OR GPL-2.0-or-later | https://github.com/Mbed-TLS/mbedtls |
+| **Microsoft Edge WebView2 SDK loader** | Windows | BSD-3-Clause | https://www.nuget.org/packages/Microsoft.Web.WebView2 |
 
 ### Optional Runtime Downloads (Not Bundled)
 
@@ -19,6 +20,40 @@ RCTailRemote links against the following third-party open-source library:
 - **WebRTC (`stasel/WebRTC` & `RTCAudioDeviceSupport`)** (macOS tests only, BSD-3-Clause, https://github.com/stasel/WebRTC): used solely by `MediaTransportTests` as a reference receiver (see [macos/Sources/RTCAudioDeviceSupport/LICENSE](macos/Sources/RTCAudioDeviceSupport/LICENSE)).
 
 ---
+
+### Microsoft Edge WebView2 SDK BSD-3-Clause License Notice
+
+The Windows app contains the SDK's static loader. The WebView2 runtime itself is not included; it is part of Windows 11 or installed separately.
+
+```text
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * The name of Microsoft Corporation, or the names of its contributors
+may not be used to endorse or promote products derived from this
+software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
 
 ### Opus / RFC 6716 BSD-3-Clause License Notice
 

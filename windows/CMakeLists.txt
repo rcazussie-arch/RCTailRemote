@@ -158,6 +158,18 @@ add_subdirectory(../shared/auth password_auth)
 target_link_libraries(host PUBLIC password_auth)
 target_link_libraries(host PUBLIC rtc winhttp wtsapi32 wintrust version setupapi cfgmgr32 newdev windowscodecs powrprof)
 
+# WebView2 SDK (BSD-3-Clause): the header and the static loader. The runtime is part of Windows 11.
+set(TV_WEBVIEW2_VERSION 1.0.4258.31)
+set(_tv_webview2 "${CMAKE_CURRENT_BINARY_DIR}/webview2-${TV_WEBVIEW2_VERSION}")
+if(NOT EXISTS "${_tv_webview2}/build/native/include/WebView2.h")
+  file(DOWNLOAD
+    "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/${TV_WEBVIEW2_VERSION}/microsoft.web.webview2.${TV_WEBVIEW2_VERSION}.nupkg"
+    "${_tv_webview2}.zip"
+    EXPECTED_HASH SHA512=1e5195c2fc8ffc85a25c053c2b9ed59a0e7d9216370d630ec4c9c7e001eeb05472d3fbc3023288b5750854d5e25d76aae022df499c8d522735c0e2259cf2ec3d
+    TLS_VERIFY ON)
+  file(ARCHIVE_EXTRACT INPUT "${_tv_webview2}.zip" DESTINATION "${_tv_webview2}")
+endif()
+
 add_executable(CokacRemote WIN32
   host/Main.cpp
   Packaging/Icon.rc
@@ -171,6 +183,7 @@ add_executable(CokacRemote WIN32
   panel/PanelDialogs.cpp
   panel/PanelPopupMenu.cpp
   panel/PanelUia.cpp
+  panel/PanelViewer.cpp
   ../shared/MiniQr.c
   panel/app.manifest
   installer/Installer.cpp
@@ -182,7 +195,9 @@ add_executable(CokacRemote WIN32
 )
 tv_add_version_rc(CokacRemote "RCTailRemote" "CokacRemote" "CokacRemote.exe")
 target_include_directories(CokacRemote PRIVATE host panel installer ../shared)
-target_link_libraries(CokacRemote PRIVATE host comctl32 d2d1 dwrite uiautomationcore userenv)
+target_include_directories(CokacRemote SYSTEM PRIVATE "${_tv_webview2}/build/native/include")
+target_link_libraries(CokacRemote PRIVATE host comctl32 d2d1 dwrite uiautomationcore userenv
+  "${_tv_webview2}/build/native/x64/WebView2LoaderStatic.lib")
 
 add_executable(cokacremote-cli host/cli/CliMain.c)
 tv_add_version_rc(cokacremote-cli "RCTailRemote CLI" "cokacremote" "cokacremote.com")
@@ -289,6 +304,10 @@ if(COKACREMOTE_BUILD_TESTS)
   target_include_directories(test_browser_select PRIVATE panel)
   add_test(NAME test_browser_select COMMAND test_browser_select)
 
+  add_executable(test_viewer_keys tests/test_viewer_keys.cpp)
+  target_include_directories(test_viewer_keys PRIVATE panel)
+  add_test(NAME test_viewer_keys COMMAND test_viewer_keys)
+
   add_executable(test_setup_error tests/test_setup_error.cpp)
   target_include_directories(test_setup_error PRIVATE host)
   add_test(NAME test_setup_error COMMAND test_setup_error)
@@ -322,7 +341,7 @@ if(COKACREMOTE_BUILD_TESTS)
   add_test(NAME test_access_log COMMAND test_access_log)
 
   if(MSVC)
-    foreach(_tv_test test_json test_i18n test_capture_fit test_software_fallback test_software_pipeline test_encoder_async test_transfer_path test_miniqr test_tailopus test_lzma_bcj test_wake_on_lan test_direct_network test_input test_virtual_display_mode test_tailnet_serve test_browser_select test_setup_error test_server_switch test_session_bitrate test_transfer_download test_privileged_boundaries test_wgc_seh test_access_log)
+    foreach(_tv_test test_json test_i18n test_capture_fit test_software_fallback test_software_pipeline test_encoder_async test_transfer_path test_miniqr test_tailopus test_lzma_bcj test_wake_on_lan test_direct_network test_input test_virtual_display_mode test_tailnet_serve test_browser_select test_viewer_keys test_setup_error test_server_switch test_session_bitrate test_transfer_download test_privileged_boundaries test_wgc_seh test_access_log)
       target_compile_options(${_tv_test} PRIVATE /utf-8)
     endforeach()
   endif()

@@ -26,6 +26,7 @@
 
 namespace tv {
 int runPanel(HINSTANCE instance, std::wstring_view cmdLine, int show);
+int runViewer(HINSTANCE instance, const std::wstring& url, int show);
 }
 namespace installer {
 int runInstaller(HINSTANCE instance, int show);
@@ -322,6 +323,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int show) {
             if (wargc >= 2 && std::wstring_view(wargv[1]) == L"--panel") {
                 LocalFree(wargv);
                 return tv::runPanel(instance, args ? args : L"", show);
+            }
+            if (wargc == 3 && std::wstring_view(wargv[1]) == L"--viewer") {
+                const std::wstring url = wargv[2];
+                LocalFree(wargv);
+                return tv::runViewer(instance, url, show);
             }
             if (wargc >= 2 && std::wstring_view(wargv[1]) == L"--apply-update") {
                 std::vector<std::wstring> uargs;

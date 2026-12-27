@@ -6,6 +6,7 @@ Ultra-lightweight native Win32/Direct2D/DXGI/Media Foundation/WASAPI remote desk
 
 - **Host · Share this PC** (`호스트 · 이 PC 공유`) shows this PC's link and QR code. Open the link on another device to control this PC.
 - **Remote · Control another computer** (`리모트 · 다른 컴퓨터 제어`) lists other computers. Choose **Connect** or open the other computer's HTTPS link in a browser. Use that computer's remote password.
+  **Connect** opens the app's own window, which also sends system shortcuts such as `Alt+Tab` and the Windows key to the remote computer. Press `Ctrl+Alt+Shift+Win+Esc` to get the keyboard back.
 
 Both devices need Tailscale on the same tailnet. Only the host needs RCTailRemote. To reverse direction, set up the other computer as a host too. [Connection guide in Korean and English](../macos/Packaging/Connection-Guide.txt)
 

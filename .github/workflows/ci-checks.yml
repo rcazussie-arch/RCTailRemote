@@ -235,3 +235,16 @@ jobs:
           if (!$page.Contains($expected)) { throw "Packaged viewer does not link to $expected" }
           if (!(Get-ChildItem $out -Filter '*-setup.exe')) { throw 'Installer was not created' }
           Write-Host "Source link OK: $expected"
+
+      # Manual runs in a private repository only: these files carry a test signature and are not for release.
+      - name: Keep the local test build for a manual check
+        if: github.event_name == 'workflow_dispatch' && github.event.repository.private
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-x64-local-test-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/package/*-local-test-setup.exe
+            ${{ runner.temp }}/package/*-local-test.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

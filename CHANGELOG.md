@@ -3,6 +3,11 @@
 All notable changes are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## Unreleased
+
+- **Windows: system shortcuts go to the remote computer** — Connect now opens the remote screen in the app's own window instead of a browser window. While that screen is in front, the Windows key and its combinations, `Alt+Tab`, `Alt+Esc`, `Alt+Space`, `Alt+F4`, `Ctrl+Esc`, `Ctrl+Shift+Esc` and `Print Screen` are sent to the remote computer without full screen. `Ctrl+Alt+Shift+Win+Esc` gives the keyboard back and minimizes the window. The window's system menu can turn this off or open the browser instead. `Ctrl+Alt+Del` always stays on this PC. Without the Microsoft Edge WebView2 runtime the browser opens as before. The window has its own sign-in and settings, so the host's password is asked once more. The host does not need this version.
+- **Windows: Connect returns to an open window** — Choosing a computer whose screen is already open brings that window to the front again. The name change to RCTailRemote had broken this.
+
 ## RCTailRemote 1.4.12 (2026-12-26)
 
 - **Windows: server switch** — The app window and the tray menu show whether the server is on and can turn it on or off, with and without Remote unlock. Turning it off asks first, because remote sessions end and nobody can connect until it is turned on again at that PC. It stays off after a restart, an update, or opening the app again. With Remote unlock on, Windows asks for administrator approval. The switch is not part of the HTTP API.
