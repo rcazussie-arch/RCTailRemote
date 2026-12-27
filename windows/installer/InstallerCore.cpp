@@ -1,6 +1,9 @@
 #include "InstallerInternal.h"
 #include "Firewall.h"
 #include "I18n.h"
+#include "LegacyInstall.h"
+#include "Service.h"
+#include "SettingsStore.h"
 #include "SetupError.h"
 #include "SmallContainers.h"
 #include "WinFs.h"
@@ -33,13 +36,7 @@ bool isElevated() {
 }
 
 bool isServiceInstalled() {
-    SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
-    if (!scm) return false;
-    SC_HANDLE svc = OpenServiceW(scm, L"CokacRemote", SERVICE_QUERY_STATUS);
-    bool exists = svc != nullptr;
-    if (svc) CloseServiceHandle(svc);
-    CloseServiceHandle(scm);
-    return exists;
+    return tv::serviceInstalled() || tv::legacyServiceStatus().installed;
 }
 
 namespace fs = tv::fs;
@@ -50,17 +47,23 @@ std::wstring selfPath() {
     return n ? std::wstring(buf, buf + n) : std::wstring();
 }
 
-std::wstring defaultInstallDir() {
-    // Reuse existing install location if already installed
-    for (HKEY root : {HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER}) {
-        wchar_t buf[MAX_PATH]{};
-        DWORD sz = sizeof(buf);
-        if (RegGetValueW(root, L"Software\\CokacRemote", L"InstallLocation", RRF_RT_REG_SZ, nullptr, buf, &sz) ==
-                ERROR_SUCCESS &&
-            wcslen(buf) > 0) {
-            return buf;
+// Includes the folder an older version registered under its own name.
+static std::vector<std::wstring> registeredInstallDirs() {
+    std::vector<std::wstring> dirs;
+    for (const wchar_t *key : {L"Software\\RCTailRemote", tv::legacy::kAppKey}) {
+        for (HKEY root : {HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER}) {
+            wchar_t buf[MAX_PATH]{};
+            DWORD sz = sizeof(buf);
+            if (RegGetValueW(root, key, L"InstallLocation", RRF_RT_REG_SZ, nullptr, buf, &sz) == ERROR_SUCCESS && buf[0])
+                dirs.emplace_back(buf);
         }
     }
+    return dirs;
+}
+
+std::wstring defaultInstallDir() {
+    // Reuse existing install location if already installed
+    if (auto dirs = registeredInstallDirs(); !dirs.empty()) return dirs.front();
     PWSTR pf = nullptr;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_ProgramFiles, 0, nullptr, &pf)) && pf) {
         auto p = fs::join(pf, L"RCTailRemote");
@@ -79,15 +82,8 @@ static std::wstring normalizeDirPath(const std::wstring &p) {
 static bool isRegisteredInstallDir(const std::wstring &candidate) {
     std::wstring candNorm = normalizeDirPath(candidate);
     if (candNorm.empty()) return false;
-    for (HKEY root : {HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER}) {
-        wchar_t buf[MAX_PATH]{};
-        DWORD sz = sizeof(buf);
-        if (RegGetValueW(root, L"Software\\CokacRemote", L"InstallLocation", RRF_RT_REG_SZ, nullptr, buf, &sz) ==
-                ERROR_SUCCESS &&
-            wcslen(buf) > 0) {
-            if (_wcsicmp(candNorm.c_str(), normalizeDirPath(buf).c_str()) == 0)
-                return true;
-        }
+    for (const auto &dir : registeredInstallDirs()) {
+        if (_wcsicmp(candNorm.c_str(), normalizeDirPath(dir).c_str()) == 0) return true;
     }
     return false;
 }
@@ -219,6 +215,20 @@ static void createStartMenuShortcut(const std::wstring &targetExe) {
     createShortcutAt(FOLDERID_CommonPrograms, targetExe);
 }
 
+// Links made by an older version would point to a program that is gone.
+static void refreshOldShortcuts(const std::wstring &targetExe) {
+    for (const auto *id : {&FOLDERID_CommonPrograms, &FOLDERID_PublicDesktop, &FOLDERID_Desktop}) {
+        PWSTR folder = nullptr;
+        if (FAILED(SHGetKnownFolderPath(*id, 0, nullptr, &folder)) || !folder) continue;
+        const auto old = fs::join(folder, L"CokacRemote.lnk");
+        const bool present = fs::exists(old) || fs::exists(fs::join(folder, L"RCTailRemote.lnk"));
+        CoTaskMemFree(folder);
+        if (!present) continue;
+        fs::removePath(old);
+        createShortcutAt(*id, targetExe);
+    }
+}
+
 static void createDesktopShortcut(const std::wstring &targetExe) {
     createShortcutAt(FOLDERID_PublicDesktop, targetExe);
 }
@@ -232,20 +242,20 @@ static void removeShortcuts() {
 static void stopRunningInstances() {
     if (HWND h = FindWindowW(L"CokacRemote.NativePanel", nullptr)) PostMessageW(h, WM_CLOSE, 0, 0);
     if (HWND h = FindWindowW(L"CokacRemoteHost", nullptr)) PostMessageW(h, WM_CLOSE, 0, 0);
-    SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
-    if (scm) {
-        SC_HANDLE svc = OpenServiceW(scm, L"CokacRemote", SERVICE_STOP | SERVICE_QUERY_STATUS);
-        if (svc) {
+    if (SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT)) {
+        for (const wchar_t *name : {L"RCTailRemote", tv::legacy::kName}) {
+            SC_HANDLE svc = OpenServiceW(scm, name, SERVICE_STOP | SERVICE_QUERY_STATUS);
+            if (!svc) continue;
             SERVICE_STATUS st{};
             ControlService(svc, SERVICE_CONTROL_STOP, &st);
             for (int i = 0; i < 30; ++i) {
-                Sleep(200);
                 SERVICE_STATUS_PROCESS ssp{};
                 DWORD needed = 0;
                 if (QueryServiceStatusEx(svc, SC_STATUS_PROCESS_INFO, reinterpret_cast<LPBYTE>(&ssp), sizeof(ssp),
                                          &needed) &&
                     ssp.dwCurrentState == SERVICE_STOPPED)
                     break;
+                Sleep(200);
             }
             CloseServiceHandle(svc);
         }
@@ -260,7 +270,8 @@ static void stopRunningInstances() {
             do {
                 if (pe.th32ProcessID == selfPid || (gSetupUiPid && pe.th32ProcessID == gSetupUiPid)) continue;
                 if (_wcsicmp(pe.szExeFile, L"CokacRemote.Panel.exe") == 0 ||
-                    _wcsicmp(pe.szExeFile, L"CokacRemote.exe") == 0) {
+                    _wcsicmp(pe.szExeFile, tv::legacy::kExe) == 0 ||
+                    _wcsicmp(pe.szExeFile, L"RCTailRemote.exe") == 0) {
                     if (HANDLE proc = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pe.th32ProcessID)) {
                         TerminateProcess(proc, 1);
                         WaitForSingleObject(proc, 3000);
@@ -367,6 +378,11 @@ static bool hasReparsePoint(const std::wstring &p) {
     return fs::isReparsePoint(p);
 }
 
+static void removeLegacyMachineKeys() {
+    RegDeleteTreeW(HKEY_LOCAL_MACHINE, tv::legacy::kUninstallKey);
+    RegDeleteTreeW(HKEY_LOCAL_MACHINE, tv::legacy::kAppKey);
+}
+
 bool performInstall(const std::wstring &targetDirStr, bool installService, bool desktopShortcut,
                     std::wstring &errOut, uint32_t *codeOut) {
     if (codeOut) *codeOut = 0;
@@ -405,28 +421,44 @@ bool performInstall(const std::wstring &targetDirStr, bool installService, bool 
         errOut = L"Could not unpack the installer files.";
         return failStage(tv::SetupStage::ExtractPayload);
     }
-    if (fs::exists(fs::join(fs::join(sourceRoot, L"RCTailRemote"), L"CokacRemote.exe")))
+    if (fs::exists(fs::join(fs::join(sourceRoot, L"RCTailRemote"), L"RCTailRemote.exe")))
         sourceRoot = fs::join(sourceRoot, L"RCTailRemote");
-    if (hasReparsePoint(sourceRoot) || !fs::exists(fs::join(sourceRoot, L"CokacRemote.exe"))) {
+    if (hasReparsePoint(sourceRoot) || !fs::exists(fs::join(sourceRoot, L"RCTailRemote.exe"))) {
         cleanupOwned();
         errOut = L"The installer files are incomplete.";
         return failStage(tv::SetupStage::ExtractPayload, ERROR_FILE_NOT_FOUND);
     }
 
+    // The older version keeps its files, settings and service until this one works.
+    const auto oldService = tv::legacyServiceStatus();
+    const bool hadService = tv::serviceInstalled();
+    auto adopted = tv::settings::Adopt::Nothing;
+    auto goBack = [&] {
+        if (!hadService && oldService.installed) tv::uninstallCurrentService();
+        if (adopted == tv::settings::Adopt::Moved) {
+            tv::settings::discardAdopted();
+            tv::legacy::moveMachineLogs(true);
+        }
+        if (oldService.running) tv::startLegacyService();
+    };
+    auto undo = [&](bool) {
+        goBack();
+        return false;
+    };
     stopRunningInstances();
 
     if (!fs::createDirectories(targetDir) || hasReparsePoint(targetDir)) {
         DWORD dirErr = GetLastError();
         cleanupOwned();
         errOut = L"Could not prepare the install folder.";
-        return failStage(tv::SetupStage::PrepareInstallDir, dirErr);
+        return undo(failStage(tv::SetupStage::PrepareInstallDir, dirErr));
     }
 
     // Apply protected DACL and Administrators ownership to the install directory.
     DWORD aclErr = 0;
     if (!hardenInstallDirAcl(targetDir, errOut, &aclErr)) {
         cleanupOwned();
-        return failStage(tv::SetupStage::HardenPermissions, aclErr);
+        return undo(failStage(tv::SetupStage::HardenPermissions, aclErr));
     }
 
     // Read previous install manifest (if upgrading) so retired files can be cleaned up after copy
@@ -472,45 +504,51 @@ bool performInstall(const std::wstring &targetDirStr, bool installService, bool 
         DWORD enumErr = copyFailErr ? copyFailErr : enumFailErr;
         if (errOut.empty()) errOut = L"Could not read the installer files.";
         cleanupOwned();
-        return failStage(tv::SetupStage::CopyFiles, enumErr);
+        return undo(failStage(tv::SetupStage::CopyFiles, enumErr));
     }
     cleanupOwned();
 
     installedRelPaths.push_back(L"install-manifest.txt");
-
-    // Remove retired files from previous manifest that are no longer in the new package
-    if (!previousRelPaths.empty()) {
-        auto lowerW = [](std::wstring s) {
-            std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) { return wchar_t(towlower(c)); });
-            return s;
-        };
-        std::vector<std::wstring> currentSet;
-        currentSet.reserve(installedRelPaths.size());
-        for (const auto &rel : installedRelPaths) {
-            tv::insertUnique(currentSet, lowerW(fs::normalize(rel)));
-        }
-        std::vector<std::wstring> candidateDirs;
-        for (const auto &oldRel : previousRelPaths) {
-            if (!fs::isSafeRelative(oldRel)) continue;
-            auto normRel = fs::normalize(oldRel);
-            if (tv::containsValue(currentSet, lowerW(normRel))) continue;
-            auto full = fs::normalize(fs::join(targetDir, normRel));
-            fs::removePath(full);
-            for (auto p = fs::parentPath(full); _wcsicmp(p.c_str(), targetDir.c_str()) != 0 && p != fs::parentPath(p);
-                 p = fs::parentPath(p)) {
-                tv::insertUnique(candidateDirs, p);
-            }
-        }
-        tv::insertionSort(candidateDirs.begin(), candidateDirs.end(),
-                          [](const auto &a, const auto &b) { return a.size() > b.size(); });
-        for (const auto &d : candidateDirs) {
-            fs::removePath(d);
-        }
+    for (const wchar_t *name : {tv::legacy::kExe, tv::legacy::kCli}) {
+        if (fs::exists(fs::join(targetDir, name))) previousRelPaths.emplace_back(name);
     }
 
-    {
+    // Runs last, once the new version works: until then the older program must still be able to start.
+    auto removeRetiredFiles = [&] {
+        // Remove retired files from previous manifest that are no longer in the new package
+        if (!previousRelPaths.empty()) {
+            auto lowerW = [](std::wstring s) {
+                std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) { return wchar_t(towlower(c)); });
+                return s;
+            };
+            std::vector<std::wstring> currentSet;
+            currentSet.reserve(installedRelPaths.size());
+            for (const auto &rel : installedRelPaths) {
+                tv::insertUnique(currentSet, lowerW(fs::normalize(rel)));
+            }
+            std::vector<std::wstring> candidateDirs;
+            for (const auto &oldRel : previousRelPaths) {
+                if (!fs::isSafeRelative(oldRel)) continue;
+                auto normRel = fs::normalize(oldRel);
+                if (tv::containsValue(currentSet, lowerW(normRel))) continue;
+                auto full = fs::normalize(fs::join(targetDir, normRel));
+                if (!fs::removePath(full) && fs::exists(full)) MoveFileExW(full.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+                for (auto p = fs::parentPath(full); _wcsicmp(p.c_str(), targetDir.c_str()) != 0 && p != fs::parentPath(p);
+                     p = fs::parentPath(p)) {
+                    tv::insertUnique(candidateDirs, p);
+                }
+            }
+            tv::insertionSort(candidateDirs.begin(), candidateDirs.end(),
+                              [](const auto &a, const auto &b) { return a.size() > b.size(); });
+            for (const auto &d : candidateDirs) {
+                fs::removePath(d);
+            }
+        }
+    };
+
+    auto writeManifest = [&](const std::vector<std::wstring> &paths) {
         std::string buf;
-        for (const auto &rel : installedRelPaths) {
+        for (const auto &rel : paths) {
             buf += tv::i18n::toUtf8(rel);
             buf.push_back('\n');
         }
@@ -526,14 +564,65 @@ bool performInstall(const std::wstring &targetDirStr, bool installService, bool 
             }
             CloseHandle(f);
         }
+    };
+    // Until the old files are gone the manifest names them too, so that a later run can finish.
+    auto allPaths = installedRelPaths;
+    for (const auto &rel : previousRelPaths) {
+        if (!tv::containsValue(allPaths, rel)) allPaths.push_back(rel);
+    }
+    writeManifest(allPaths);
+
+    std::string settingsErr;
+    adopted = tv::settings::adoptLegacy(&settingsErr);
+    if (adopted == tv::settings::Adopt::Failed) {
+        errOut = tv::formatSetupError(tv::packSetupError(tv::SetupStage::MoveSettings));
+        return undo(failStage(tv::SetupStage::MoveSettings));
     }
 
-    auto hostExe = fs::join(targetDir, L"CokacRemote.exe");
+    auto hostExe = fs::join(targetDir, L"RCTailRemote.exe");
     tv::ensureFirewallRules(hostExe);
+
+    tv::legacy::moveMachineLogs();
+    if (installService) {
+        DWORD svcCode = 1, launchErr = 0;
+        bool timedOut = false;
+        if (!runHidden(hostExe, L"\"" + hostExe + L"\" --install-service", 20000, &svcCode, &launchErr, &timedOut)) {
+            uint32_t packed = timedOut
+                ? tv::packSetupError(tv::SetupStage::ServiceStart, ERROR_TIMEOUT)
+                : tv::packSetupError(tv::SetupStage::ServiceLaunch, launchErr);
+            errOut = tv::formatSetupError(packed);
+            return undo(failCode(packed));
+        }
+        if (svcCode != 0) {
+            uint32_t packed = tv::isPackedSetupError(svcCode)
+                ? svcCode
+                : tv::packSetupError(tv::SetupStage::ServiceLaunch, svcCode);
+            errOut = tv::formatSetupError(packed);
+            return undo(failCode(packed));
+        }
+    } else if (isServiceInstalled()) {
+        DWORD svcCode = 1, launchErr = 0;
+        bool timedOut = false;
+        if (!runHidden(hostExe, L"\"" + hostExe + L"\" --uninstall-service", 15000, &svcCode, &launchErr, &timedOut)) {
+            uint32_t packed = timedOut
+                ? tv::packSetupError(tv::SetupStage::ServiceRemove, ERROR_TIMEOUT)
+                : tv::packSetupError(tv::SetupStage::ServiceRemove, launchErr);
+            errOut = tv::formatSetupError(packed);
+            return undo(failCode(packed));
+        }
+        if (svcCode != 0) {
+            uint32_t packed = tv::isPackedSetupError(svcCode)
+                ? svcCode
+                : tv::packSetupError(tv::SetupStage::ServiceRemove, svcCode);
+            errOut = tv::formatSetupError(packed);
+            return undo(failCode(packed));
+        }
+    }
 
     // Start Menu shortcut (always) + optional Desktop shortcut & system PATH
     createStartMenuShortcut(hostExe);
     if (desktopShortcut) createDesktopShortcut(hostExe);
+    refreshOldShortcuts(hostExe);
     updateSystemPath(targetDir, true);
 
     // Registry metadata + Add/Remove Programs
@@ -543,8 +632,8 @@ bool performInstall(const std::wstring &targetDirStr, bool installService, bool 
     auto setRegDw = [](HKEY root, const wchar_t *sub, const wchar_t *name, DWORD val) {
         RegSetKeyValueW(root, sub, name, REG_DWORD, &val, sizeof(val));
     };
-    constexpr auto kAppKey = L"Software\\CokacRemote";
-    constexpr auto kUninstKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CokacRemote";
+    constexpr auto kAppKey = L"Software\\RCTailRemote";
+    constexpr auto kUninstKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RCTailRemote";
     setRegSz(HKEY_LOCAL_MACHINE, kAppKey, L"InstallLocation", targetDir);
     setRegSz(HKEY_LOCAL_MACHINE, kAppKey, L"Version", gVersion);
     setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"DisplayName", L"RCTailRemote");
@@ -559,48 +648,21 @@ bool performInstall(const std::wstring &targetDirStr, bool installService, bool 
     setRegDw(HKEY_LOCAL_MACHINE, kUninstKey, L"NoModify", 1);
     setRegDw(HKEY_LOCAL_MACHINE, kUninstKey, L"NoRepair", 1);
 
-    if (installService) {
-        DWORD svcCode = 1, launchErr = 0;
-        bool timedOut = false;
-        if (!runHidden(hostExe, L"\"" + hostExe + L"\" --install-service", 20000, &svcCode, &launchErr, &timedOut)) {
-            uint32_t packed = timedOut
-                ? tv::packSetupError(tv::SetupStage::ServiceStart, ERROR_TIMEOUT)
-                : tv::packSetupError(tv::SetupStage::ServiceLaunch, launchErr);
-            errOut = tv::formatSetupError(packed);
-            return failCode(packed);
-        }
-        if (svcCode != 0) {
-            uint32_t packed = tv::isPackedSetupError(svcCode)
-                ? svcCode
-                : tv::packSetupError(tv::SetupStage::ServiceLaunch, svcCode);
-            errOut = tv::formatSetupError(packed);
-            return failCode(packed);
-        }
-    } else if (isServiceInstalled()) {
-        DWORD svcCode = 1, launchErr = 0;
-        bool timedOut = false;
-        if (!runHidden(hostExe, L"\"" + hostExe + L"\" --uninstall-service", 15000, &svcCode, &launchErr, &timedOut)) {
-            uint32_t packed = timedOut
-                ? tv::packSetupError(tv::SetupStage::ServiceRemove, ERROR_TIMEOUT)
-                : tv::packSetupError(tv::SetupStage::ServiceRemove, launchErr);
-            errOut = tv::formatSetupError(packed);
-            return failCode(packed);
-        }
-        if (svcCode != 0) {
-            uint32_t packed = tv::isPackedSetupError(svcCode)
-                ? svcCode
-                : tv::packSetupError(tv::SetupStage::ServiceRemove, svcCode);
-            errOut = tv::formatSetupError(packed);
-            return failCode(packed);
-        }
-    }
+    // The new version is in place and its service answers: the old names can go.
+    tv::uninstallLegacyService();
+    removeRetiredFiles();
+    writeManifest(installedRelPaths);
+    removeLegacyMachineKeys();
+    tv::ensureFirewallRules(hostExe); // again, now without the older rules
+    tv::settings::removeLegacy();
+    tv::legacy::adoptUserData(targetDir);
     return true;
 }
 
 bool performUninstall(std::wstring &errOut, uint32_t *codeOut) {
     if (codeOut) *codeOut = 0;
     std::wstring targetDir = fs::stripTrailingSeparators(fs::normalize(defaultInstallDir()));
-    auto hostExe = fs::join(targetDir, L"CokacRemote.exe");
+    auto hostExe = fs::join(targetDir, L"RCTailRemote.exe");
     if (fs::exists(hostExe)) {
         runHidden(hostExe, L"\"" + hostExe + L"\" --uninstall-service", 15000);
     }
@@ -609,12 +671,15 @@ bool performUninstall(std::wstring &errOut, uint32_t *codeOut) {
 
     removeShortcuts();
     updateSystemPath(targetDir, false);
-    RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"CokacRemote");
-    RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\CokacRemote");
-    RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CokacRemote");
-    RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"Software\\CokacRemote");
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"RCTailRemote");
+    RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\RCTailRemote");
+    RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RCTailRemote");
+    RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"Software\\RCTailRemote");
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", tv::legacy::kName);
+    RegDeleteTreeW(HKEY_CURRENT_USER, tv::legacy::kAppKey);
+    removeLegacyMachineKeys();
 
-    // Remove only CokacRemote-installed files (manifest-driven, never recursive delete of user files)
+    // Remove only installed files (manifest-driven, never recursive delete of user files)
     if (!targetDir.empty() && fs::isAbsolute(targetDir) && !fs::isRootPath(targetDir) &&
         fs::isDirectory(targetDir)) {
         std::vector<std::wstring> relFiles;
@@ -624,7 +689,7 @@ bool performUninstall(std::wstring &errOut, uint32_t *codeOut) {
         } else {
             // Fallback for legacy installs predating install-manifest.txt
             relFiles = {
-                L"CokacRemote.exe", L"cokacremote.com", L"LICENSE", L"THIRD_PARTY_LICENSES.md",
+                L"RCTailRemote.exe", L"rctailremote.com", tv::legacy::kExe, tv::legacy::kCli, L"LICENSE", L"THIRD_PARTY_LICENSES.md",
                 L"Uninstall.exe", L"install-manifest.txt",
             };
             auto webDir = fs::join(targetDir, L"Web");
@@ -659,7 +724,7 @@ bool performUninstall(std::wstring &errOut, uint32_t *codeOut) {
         }
 
         // Elevated deferred cleanup: wait for the setup UI (or self) to exit, then delete
-        // CokacRemote.exe / legacy Uninstall.exe and remove targetDir only if empty.
+        // RCTailRemote.exe / legacy Uninstall.exe and remove targetDir only if empty.
         auto legacyUninstall = fs::join(targetDir, L"Uninstall.exe");
         MoveFileExW(hostExe.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
         MoveFileExW(legacyUninstall.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
@@ -675,7 +740,7 @@ bool performUninstall(std::wstring &errOut, uint32_t *codeOut) {
         si.cb = sizeof(si);
         PROCESS_INFORMATION pi{};
         if (CreateProcessW(psExe.c_str(), cleanup.commandLine.data(), nullptr, nullptr, FALSE,
-                           DETACHED_PROCESS | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+                           CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT, // PowerShell needs a console, if hidden
                            cleanup.environmentBlock.data(), nullptr, &si, &pi)) {
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);

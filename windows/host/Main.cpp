@@ -1,3 +1,4 @@
+#include "LegacyInstall.h"
 #include "AccessLog.h"
 #include "media/TimerResolution.h"
 #include "media/WgcTrayBridge.h"
@@ -175,7 +176,7 @@ HANDLE acquireTrayMutexWithHandoff(bool serviceMode, bool managedService, bool o
 }
 
 void panel(const wchar_t* params) {
-    auto app = tv::fs::join(tv::executableDirectory(), L"CokacRemote.exe");
+    auto app = tv::fs::join(tv::executableDirectory(), L"RCTailRemote.exe");
     std::wstring fullParams = L"--panel";
     if (params && *params) {
         fullParams += L" ";
@@ -319,6 +320,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int show) {
             if (wargc >= 2 && std::wstring_view(wargv[1]) == L"--setup") {
                 LocalFree(wargv);
                 return installer::runInstaller(instance, show);
+            }
+            const std::wstring_view mode = wargc >= 2 ? wargv[1] : L"";
+            if (mode.empty() || mode == L"--tray" || mode == L"--panel" || mode == L"--viewer" ||
+                !mode.starts_with(L"--")) {
+                tv::legacy::adoptUserData(tv::executableDirectory());
             }
             if (wargc >= 2 && std::wstring_view(wargv[1]) == L"--panel") {
                 LocalFree(wargv);

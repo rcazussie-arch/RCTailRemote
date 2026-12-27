@@ -6,7 +6,7 @@
 
 namespace tv::modes {
 namespace {
-constexpr auto records = L"Software\\CokacRemote\\TemporaryDisplayModes";
+constexpr auto records = L"Software\\RCTailRemote\\TemporaryDisplayModes";
 struct Mode {
     DWORD width, height, hz, bits, orientation, flags;
     bool operator==(const Mode&) const = default;

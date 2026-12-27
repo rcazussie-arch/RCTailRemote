@@ -16,7 +16,7 @@ import time
 import unittest
 from urllib.parse import quote
 
-EXE = Path(os.environ['LOCALAPPDATA']) / 'CokacRemoteBuild-tailrtc/build-x64/Release/cokacremote-http-test.exe'
+EXE = Path(os.environ['LOCALAPPDATA']) / 'RCTailRemoteBuild-tailrtc/build-x64/Release/rctailremote-http-test.exe'
 if '--host' in sys.argv:
     i = sys.argv.index('--host')
     EXE = Path(sys.argv[i + 1]); del sys.argv[i:i + 2]

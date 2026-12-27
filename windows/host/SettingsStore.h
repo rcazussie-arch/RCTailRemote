@@ -12,12 +12,20 @@ inline constexpr const wchar_t* kLocalKeyHeaderW = L"X-CokacRemote-Local";
 inline constexpr size_t kLocalKeyBytes = 32;
 inline constexpr size_t kLocalKeyHexLen = kLocalKeyBytes * 2;
 
-// Thread-safe read of %ProgramData%\CokacRemote\settings.json (returns {} on missing/corrupt).
+// Thread-safe read of %ProgramData%\RCTailRemote\settings.json (returns {} on missing/corrupt).
 JsonDoc read();
 
-// Thread-safe atomic read-modify-write of %ProgramData%\CokacRemote\settings.json.
+// Thread-safe atomic read-modify-write of %ProgramData%\RCTailRemote\settings.json.
 // Holds a process-wide mutex across read -> mutate -> atomic temp-file replace.
 bool update(const std::function<void(MutJsonVal)>& mutate, std::string* err = nullptr);
+
+// Settings of versions up to 1.4.13, in %ProgramData%\\CokacRemote. read() falls back to them
+// until adoptLegacy() has written them to the new place. removeLegacy() deletes the old ones
+// only once the new file is there.
+enum class Adopt { Nothing, Moved, Failed };
+Adopt adoptLegacy(std::string* err = nullptr);
+void discardAdopted(); // after Moved: the older version goes on with its own file
+void removeLegacy();
 
 std::string generateLocalKey();
 bool isValidLocalKey(std::string_view key);

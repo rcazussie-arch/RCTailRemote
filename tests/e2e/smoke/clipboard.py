@@ -536,10 +536,10 @@ def run_clipboard_smoke(cdp: CDPClient, session_id: str, url: str) -> CheckResul
         if not restore_ok:
             print("WARNING: Failed to restore host clipboard after Check 6", file=sys.stderr)
 
-        cleanup_dirs = [Path(tempfile.gettempdir()) / "CokacRemoteClipboard" / transfer_id]
+        cleanup_dirs = [Path(tempfile.gettempdir()) / ("RCTailRemoteClipboard" if os.name == "nt" else "CokacRemoteClipboard") / transfer_id]
         local_appdata = os.environ.get("LOCALAPPDATA")
         if local_appdata:
-            cleanup_dirs.append(Path(local_appdata) / "Temp" / "CokacRemoteClipboard" / transfer_id)
+            cleanup_dirs.append(Path(local_appdata) / "Temp" / "RCTailRemoteClipboard" / transfer_id)
         if hasattr(os, "getuid"):
             cleanup_dirs.append(Path(f"/tmp/cokacremote-clipboard-{os.getuid()}") / transfer_id)
         for p in uploaded_local_paths:

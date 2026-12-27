@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$ExePath = (Join-Path $env:LOCALAPPDATA 'CokacRemoteBuild\build-x64\Release\CokacRemote.exe'),
+    [string]$ExePath = (Join-Path $env:LOCALAPPDATA 'RCTailRemoteBuild\build-x64\Release\RCTailRemote.exe'),
     [int]$Seed = 133742,
     [int]$FuzzActions = 220,
     [int]$LeakCycles = 20,
@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if (-not (Test-Path -LiteralPath $ExePath)) {
-    throw "Release CokacRemote.exe not found at: $ExePath"
+    throw "Release RCTailRemote.exe not found at: $ExePath"
 }
 $ExePath = (Resolve-Path -LiteralPath $ExePath).Path
 
@@ -636,7 +636,7 @@ function Start-IsolatedPanel {
     try {
         $hwnd = Wait-Until -Label 'CokacRemote.NativePanel window' -TimeoutMs 5000 -Condition {
             if ($proc.HasExited) {
-                throw "CokacRemote.exe exited prematurely during startup (exit code 0x$($proc.ExitCode.ToString('X8')))"
+                throw "RCTailRemote.exe exited prematurely during startup (exit code 0x$($proc.ExitCode.ToString('X8')))"
             }
             $h = [WinGuiHarness]::FindWindowForPid($proc.Id, 'CokacRemote.NativePanel')
             if ($h -ne [IntPtr]::Zero -and [WinGuiHarness]::IsWindowVisible($h)) { return $h }
@@ -667,12 +667,12 @@ function Close-IsolatedPanel {
         if (-not $proc.WaitForExit(4000)) {
             $proc.Kill()
             $proc.WaitForExit(2000) | Out-Null
-            throw "CokacRemote.exe did not exit cleanly within 4s"
+            throw "RCTailRemote.exe did not exit cleanly within 4s"
         }
     }
     $code = $proc.ExitCode
     if ($code -ne 0) {
-        throw "CokacRemote.exe exited with non-zero code: $code (0x$($code.ToString('X8')))"
+        throw "RCTailRemote.exe exited with non-zero code: $code (0x$($code.ToString('X8')))"
     }
 }
 
@@ -757,7 +757,7 @@ try {
     $dupPsi.EnvironmentVariables['COKACREMOTE_PANEL_PORT'] = "$($server.Port)"
     $dupProc = [System.Diagnostics.Process]::Start($dupPsi)
     if (-not $dupProc) {
-        throw "Failed to launch duplicate CokacRemote.exe --panel"
+        throw "Failed to launch duplicate RCTailRemote.exe --panel"
     }
     try {
         if (-not $dupProc.WaitForExit(3000)) {

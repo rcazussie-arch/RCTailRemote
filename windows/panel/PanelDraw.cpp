@@ -520,7 +520,7 @@ void discardPanelTarget() {
 
 static void logPanelRenderFallback(const char *reason, HRESULT hr) {
     char msg[128]{};
-    std::snprintf(msg, sizeof(msg), "CokacRemote panel: %s (0x%08lX)\n", reason, static_cast<unsigned long>(hr));
+    std::snprintf(msg, sizeof(msg), "RCTailRemote panel: %s (0x%08lX)\n", reason, static_cast<unsigned long>(hr));
     OutputDebugStringA(msg);
 }
 

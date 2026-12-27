@@ -114,14 +114,14 @@ bool clipboardTempDir(std::wstring& out, std::string* err) {
     if (isSys) {
         // Require a resolved user temp directory in service mode.
         if (!knownFolder(FOLDERID_LocalAppData, base, err)) return false;
-        out = fs::join(fs::join(base, L"Temp"), L"CokacRemoteClipboard");
+        out = fs::join(fs::join(base, L"Temp"), L"RCTailRemoteClipboard");
         return true;
     }
     if (knownFolder(FOLDERID_LocalAppData, base)) {
-        out = fs::join(fs::join(base, L"Temp"), L"CokacRemoteClipboard");
+        out = fs::join(fs::join(base, L"Temp"), L"RCTailRemoteClipboard");
         return true;
     }
-    out = fs::join(fs::tempDirectory(), L"CokacRemoteClipboard");
+    out = fs::join(fs::tempDirectory(), L"RCTailRemoteClipboard");
     return true;
 }
 

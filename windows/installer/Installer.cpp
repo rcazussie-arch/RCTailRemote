@@ -1,3 +1,4 @@
+#include "LegacyInstall.h"
 #include "I18n.h"
 #include "InstallerInternal.h"
 #include "SetupError.h"
@@ -632,8 +633,10 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
         std::unique_ptr<std::wstring> err(reinterpret_cast<std::wstring *>(b));
         if (ok) {
             gState = State::Done;
+            // The elevated part may have run as another user.
+            if (gMode == Mode::Install) tv::legacy::adoptUserData(gInstallDir);
             if (gMode == Mode::Install && gWasUserHostRunning && !gAutoRelaunched) {
-                auto app = tv::fs::join(gInstallDir, L"CokacRemote.exe");
+                auto app = tv::fs::join(gInstallDir, L"RCTailRemote.exe");
                 if (tv::fs::exists(app)) {
                     gAutoRelaunched = true;
                     ShellExecuteW(nullptr, L"open", app.c_str(), L"--tray", gInstallDir.c_str(), SW_SHOWNORMAL);
@@ -681,7 +684,7 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
         if (id == IdAction) {
             if (gState == State::Done) {
                 if (gMode == Mode::Install) {
-                    auto app = tv::fs::join(gInstallDir, L"CokacRemote.exe");
+                    auto app = tv::fs::join(gInstallDir, L"RCTailRemote.exe");
                     if (tv::fs::exists(app))
                         ShellExecuteW(nullptr, L"open", app.c_str(), nullptr, gInstallDir.c_str(), SW_SHOWNORMAL);
                 }
