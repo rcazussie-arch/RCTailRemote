@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import CokacRemote
+@testable import RCTailRemote
 
 final class TSAccessTests: XCTestCase {
     private var tempDir: URL!

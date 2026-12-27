@@ -18,14 +18,14 @@ import Foundation
 /// limit. Those go through `recordRepeating`, which writes the first one at once and
 /// then at most one line per `repeatInterval` saying how many more there were.
 final class AccessLog: @unchecked Sendable {
-    /// `~/Library/Logs/CokacRemote/access.log`, where macOS apps keep their logs and
+    /// `~/Library/Logs/RCTailRemote/access.log`, where macOS apps keep their logs and
     /// Console.app lists them. `COKACREMOTE_ACCESS_LOG_PATH` overrides it.
     static var defaultURL: URL {
         if let override = ProcessInfo.processInfo.environment["COKACREMOTE_ACCESS_LOG_PATH"], !override.isEmpty {
             return URL(fileURLWithPath: override)
         }
         let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-        return library.appendingPathComponent("Logs/CokacRemote/access.log")
+        return library.appendingPathComponent("Logs/RCTailRemote/access.log")
     }
 
     static let shared = AccessLog(url: defaultURL)
@@ -37,7 +37,7 @@ final class AccessLog: @unchecked Sendable {
     let url: URL
     private let maxBytes: Int
     private let repeatInterval: TimeInterval
-    private let queue = DispatchQueue(label: "com.cokacdir.cokacremote.access-log", qos: .utility)
+    private let queue = DispatchQueue(label: "io.github.rcazussie-arch.rctailremote.access-log", qos: .utility)
 
     /// A repeated event that has had its line and is being counted until the interval
     /// ends. Touched only on `queue`.
@@ -228,7 +228,7 @@ final class AccessLog: @unchecked Sendable {
             try handle.seekToEnd()
             try handle.write(contentsOf: data)
         } catch {
-            NSLog("CokacRemote access log: %@", error.localizedDescription)
+            NSLog("RCTailRemote access log: %@", error.localizedDescription)
         }
     }
 }

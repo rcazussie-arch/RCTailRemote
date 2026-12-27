@@ -3,23 +3,23 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>com.cokacdir.cokacremote</string>
+    <string>io.github.rcazussie-arch.rctailremote</string>
     <key>CFBundleExecutable</key>
-    <string>CokacRemote</string>
+    <string>RCTailRemote</string>
     <key>CFBundleName</key>
     <string>RCTailRemote</string>
     <key>CFBundleDisplayName</key>
     <string>RCTailRemote</string>
     <key>CFBundleIconFile</key>
-    <string>CokacRemote.icns</string>
+    <string>RCTailRemote.icns</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.4.13</string>
+    <string>1.4.14</string>
     <key>CFBundleVersion</key>
-    <string>1.4.13</string>
+    <string>1.4.14</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>LSUIElement</key>

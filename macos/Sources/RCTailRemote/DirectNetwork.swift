@@ -342,7 +342,7 @@ enum SettingsStore {
             return URL(fileURLWithPath: override)
         }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return support.appending(path: "CokacRemote/settings.json")
+        return support.appending(path: "RCTailRemote/settings.json")
     }
 
     static func loadDirectNetwork(from url: URL = defaultURL) -> DirectNetworkConfig {

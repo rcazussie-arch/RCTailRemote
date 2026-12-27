@@ -45,7 +45,7 @@ struct UpdateManifest: Sendable {
         let rawVersion = (dict["version"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         let topVersion = rawVersion?.isEmpty == false ? rawVersion : nil
         guard let rawPlatforms = dict["platforms"] as? [String: Any] else {
-            throw NSError(domain: "CokacRemoteUpdater", code: 1, userInfo: [
+            throw NSError(domain: "RCTailRemoteUpdater", code: 1, userInfo: [
                 NSLocalizedDescriptionKey: "Invalid update manifest."
             ])
         }
@@ -54,7 +54,7 @@ struct UpdateManifest: Sendable {
             if let obj = v as? [String: Any], let asset = PlatformAsset(dictionary: obj) { parsedPlatforms[k] = asset }
         }
         guard topVersion != nil || parsedPlatforms.values.contains(where: { $0.version != nil }) else {
-            throw NSError(domain: "CokacRemoteUpdater", code: 1, userInfo: [
+            throw NSError(domain: "RCTailRemoteUpdater", code: 1, userInfo: [
                 NSLocalizedDescriptionKey: "Invalid update manifest."
             ])
         }
@@ -125,7 +125,7 @@ enum SemVer {
 }
 
 struct InstalledAppBundle: Equatable, Sendable {
-    static let expectedBundleIdentifier = "com.cokacdir.cokacremote"
+    static let expectedBundleIdentifier = "io.github.rcazussie-arch.rctailremote"
     static let expectedPackageType = "APPL"
 
     let bundleURL: URL

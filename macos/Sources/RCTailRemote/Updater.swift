@@ -5,7 +5,7 @@ import Foundation
 @MainActor
 final class AppUpdater {
     static let shared = AppUpdater()
-    static let didChangeNotification = Notification.Name("CokacRemoteAppUpdaterDidChange")
+    static let didChangeNotification = Notification.Name("RCTailRemoteAppUpdaterDidChange")
 
     static let manifestURL = URL(string: "disabled:self-built-no-updates")! // self-built: never fetch updates
 
@@ -85,8 +85,8 @@ final class AppUpdater {
 
     private func requireInstalledApp() throws -> InstalledAppBundle {
         guard let installed = resolveInstalledApp() else {
-            throw NSError(domain: "CokacRemoteUpdater", code: 10, userInfo: [
-                NSLocalizedDescriptionKey: "Automatic updates are only available when running from CokacRemote.app."
+            throw NSError(domain: "RCTailRemoteUpdater", code: 10, userInfo: [
+                NSLocalizedDescriptionKey: "Automatic updates are only available when running from RCTailRemote.app."
             ])
         }
         return installed
@@ -131,7 +131,7 @@ final class AppUpdater {
         }
         guard let installed = resolveInstalledApp() else {
             if manual {
-                let message = "Automatic updates are only available when running from CokacRemote.app."
+                let message = "Automatic updates are only available when running from RCTailRemote.app."
                 state = .idle
                 if showAlerts {
                     showErrorAlert(
@@ -207,7 +207,7 @@ final class AppUpdater {
                         )
                     }
                 } else {
-                    NSLog("CokacRemote update check: %@", error.localizedDescription)
+                    NSLog("RCTailRemote update check: %@", error.localizedDescription)
                 }
                 completion?(error.localizedDescription)
             }
@@ -242,7 +242,7 @@ final class AppUpdater {
         }
         let opID = cancelActiveOperation()
         guard let installed = resolveInstalledApp() else {
-            state = .error("Automatic updates are only available when running from CokacRemote.app.")
+            state = .error("Automatic updates are only available when running from RCTailRemote.app.")
             return
         }
         lastCheckedAt = Date()
@@ -261,7 +261,7 @@ final class AppUpdater {
             case .failure(let error):
                 if let urlError = error as? URLError, urlError.code == .cancelled { return }
                 self.state = .error(error.localizedDescription)
-                NSLog("CokacRemote update retry failed: %@", error.localizedDescription)
+                NSLog("RCTailRemote update retry failed: %@", error.localizedDescription)
             }
         }
         activeCancel = { task.cancel() }
@@ -300,14 +300,14 @@ final class AppUpdater {
         do {
             target = try requireInstalledApp()
             guard SemVer.isNewer(release.version, than: target.version) else {
-                throw NSError(domain: "CokacRemoteUpdater", code: 11, userInfo: [
+                throw NSError(domain: "RCTailRemoteUpdater", code: 11, userInfo: [
                     NSLocalizedDescriptionKey: "Update version \(release.version) is not newer than installed version \(target.version)."
                 ])
             }
             try Self.checkInstallWritable(for: target)
         } catch {
             state = .error(error.localizedDescription)
-            NSLog("CokacRemote update install rejected: %@", error.localizedDescription)
+            NSLog("RCTailRemote update install rejected: %@", error.localizedDescription)
             return
         }
         state = .downloading(version: release.version, progress: 0)
@@ -338,7 +338,7 @@ final class AppUpdater {
                         self.state = .available(release)
                     } else {
                         self.state = .error(error.localizedDescription)
-                        NSLog("CokacRemote update install failed: %@", error.localizedDescription)
+                        NSLog("RCTailRemote update install failed: %@", error.localizedDescription)
                     }
                 case .success(let zipURL):
                     self.state = .verifying
@@ -359,7 +359,7 @@ final class AppUpdater {
                             switch stagedResult {
                             case .failure(let error):
                                 self.state = .error(error.localizedDescription)
-                                NSLog("CokacRemote update install failed: %@", error.localizedDescription)
+                                NSLog("RCTailRemote update install failed: %@", error.localizedDescription)
                             case .success(let staged):
                                 var helperLaunched = false
                                 defer {
@@ -368,8 +368,8 @@ final class AppUpdater {
                                 do {
                                     let liveTarget = try self.requireInstalledApp()
                                     guard liveTarget.bundleURL == target.bundleURL else {
-                                        throw NSError(domain: "CokacRemoteUpdater", code: 12, userInfo: [
-                                            NSLocalizedDescriptionKey: "Installed CokacRemote.app location changed during update verification."
+                                        throw NSError(domain: "RCTailRemoteUpdater", code: 12, userInfo: [
+                                            NSLocalizedDescriptionKey: "Installed RCTailRemote.app location changed during update verification."
                                         ])
                                     }
                                     try Self.checkInstallWritable(for: liveTarget)
@@ -385,7 +385,7 @@ final class AppUpdater {
                                     }
                                 } catch {
                                     self.state = .error(error.localizedDescription)
-                                    NSLog("CokacRemote update install failed: %@", error.localizedDescription)
+                                    NSLog("RCTailRemote update install failed: %@", error.localizedDescription)
                                 }
                             }
                         }
@@ -458,7 +458,7 @@ extension AppUpdater {
             } else if let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode), let data {
                 result = Result { try UpdateManifest(data: data) }
             } else {
-                result = .failure(NSError(domain: "CokacRemoteUpdater", code: 1, userInfo: [
+                result = .failure(NSError(domain: "RCTailRemoteUpdater", code: 1, userInfo: [
                     NSLocalizedDescriptionKey: "Update server returned an unexpected response."
                 ]))
             }
@@ -484,7 +484,7 @@ extension AppUpdater {
             return
         }
         guard index < urls.count else {
-            let err = lastError ?? NSError(domain: "CokacRemoteUpdater", code: 2, userInfo: [
+            let err = lastError ?? NSError(domain: "RCTailRemoteUpdater", code: 2, userInfo: [
                 NSLocalizedDescriptionKey: "No download URL available."
             ])
             completion(.failure(err))
@@ -504,7 +504,7 @@ extension AppUpdater {
                     completion(.failure(urlError))
                     return
                 }
-                NSLog("CokacRemote updater: download failed from %@ (%@), trying fallback…",
+                NSLog("RCTailRemote updater: download failed from %@ (%@), trying fallback…",
                       url.absoluteString, error.localizedDescription)
                 self.downloadWithFallback(
                     urls: urls,
@@ -544,13 +544,13 @@ extension AppUpdater {
             if let error {
                 result = .failure(error)
             } else if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                result = .failure(NSError(domain: "CokacRemoteUpdater", code: 3, userInfo: [
+                result = .failure(NSError(domain: "RCTailRemoteUpdater", code: 3, userInfo: [
                     NSLocalizedDescriptionKey: "Download failed with HTTP status \(http.statusCode)."
                 ]))
             } else if let location {
                 let ext = url.lastPathComponent.hasSuffix(".tar.xz") ? "tar.xz" : "zip"
                 let dest = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("CokacRemote-download-\(UUID().uuidString).\(ext)")
+                    .appendingPathComponent("RCTailRemote-download-\(UUID().uuidString).\(ext)")
                 do {
                     try FileManager.default.moveItem(at: location, to: dest)
                     onProgress(1.0)
@@ -559,7 +559,7 @@ extension AppUpdater {
                     result = .failure(error)
                 }
             } else {
-                result = .failure(NSError(domain: "CokacRemoteUpdater", code: 3, userInfo: [
+                result = .failure(NSError(domain: "RCTailRemoteUpdater", code: 3, userInfo: [
                     NSLocalizedDescriptionKey: "Download did not produce a file."
                 ]))
             }
@@ -591,7 +591,7 @@ extension AppUpdater {
     ) throws -> (stageDir: URL, extractedApp: URL) {
         try verifySHA256(fileURL: zipURL, expectedHex: expectedHex)
         let stageDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CokacRemote-Update-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("RCTailRemote-Update-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: stageDir, withIntermediateDirectories: true)
         do {
             let extractedApp = try extractAndVerifyApp(zipURL: zipURL, into: stageDir, installedApp: installedApp)
@@ -621,7 +621,7 @@ extension AppUpdater {
         CC_SHA256_Final(&digest, &ctx)
         let actual = digest.map { String(format: "%02x", $0) }.joined()
         guard actual.caseInsensitiveCompare(expectedHex) == .orderedSame else {
-            throw NSError(domain: "CokacRemoteUpdater", code: 4, userInfo: [
+            throw NSError(domain: "RCTailRemoteUpdater", code: 4, userInfo: [
                 NSLocalizedDescriptionKey: "Downloaded update failed SHA-256 integrity check."
             ])
         }
@@ -641,24 +641,24 @@ extension AppUpdater {
         try unzip.run()
         unzip.waitUntilExit()
         guard unzip.terminationStatus == 0 else {
-            throw NSError(domain: "CokacRemoteUpdater", code: 5, userInfo: [
+            throw NSError(domain: "RCTailRemoteUpdater", code: 5, userInfo: [
                 NSLocalizedDescriptionKey: "Could not extract update archive."
             ])
         }
 
         let items = try FileManager.default.contentsOfDirectory(at: stageDir, includingPropertiesForKeys: nil)
         guard let newApp = items.first(where: { $0.pathExtension == "app" }) else {
-            throw NSError(domain: "CokacRemoteUpdater", code: 6, userInfo: [
-                NSLocalizedDescriptionKey: "Update archive did not contain CokacRemote.app."
+            throw NSError(domain: "RCTailRemoteUpdater", code: 6, userInfo: [
+                NSLocalizedDescriptionKey: "Update archive did not contain RCTailRemote.app."
             ])
         }
         guard let stagedBundle = InstalledAppBundle.validate(appBundleURL: newApp) else {
-            throw NSError(domain: "CokacRemoteUpdater", code: 6, userInfo: [
-                NSLocalizedDescriptionKey: "Update archive did not contain a valid CokacRemote.app bundle."
+            throw NSError(domain: "RCTailRemoteUpdater", code: 6, userInfo: [
+                NSLocalizedDescriptionKey: "Update archive did not contain a valid RCTailRemote.app bundle."
             ])
         }
         guard SemVer.isNewer(stagedBundle.version, than: installedApp.version) else {
-            throw NSError(domain: "CokacRemoteUpdater", code: 6, userInfo: [
+            throw NSError(domain: "RCTailRemoteUpdater", code: 6, userInfo: [
                 NSLocalizedDescriptionKey: "Update archive version \(stagedBundle.version) is not newer than installed version \(installedApp.version)."
             ])
         }
@@ -669,7 +669,7 @@ extension AppUpdater {
         try verify.run()
         verify.waitUntilExit()
         guard verify.terminationStatus == 0 else {
-            throw NSError(domain: "CokacRemoteUpdater", code: 7, userInfo: [
+            throw NSError(domain: "RCTailRemoteUpdater", code: 7, userInfo: [
                 NSLocalizedDescriptionKey: "Update package failed macOS code signature verification."
             ])
         }
@@ -678,7 +678,7 @@ extension AppUpdater {
         if let currentTeam = codeSigningTeamID(for: installedApp.bundleURL), !currentTeam.isEmpty {
             let nextTeam = codeSigningTeamID(for: newApp)
             guard nextTeam == currentTeam else {
-                throw NSError(domain: "CokacRemoteUpdater", code: 8, userInfo: [
+                throw NSError(domain: "RCTailRemoteUpdater", code: 8, userInfo: [
                     NSLocalizedDescriptionKey: "Update signature Team ID does not match the installed app."
                 ])
             }
@@ -713,8 +713,8 @@ extension AppUpdater {
         let parentDir = targetApp.deletingLastPathComponent()
         let fm = FileManager.default
         guard fm.isWritableFile(atPath: parentDir.path) && fm.isWritableFile(atPath: targetApp.path) else {
-            throw NSError(domain: "CokacRemoteUpdater", code: 9, userInfo: [
-                NSLocalizedDescriptionKey: "Cannot update \(targetApp.lastPathComponent) in \(parentDir.path) without write permission. Move CokacRemote.app to ~/Applications or install the update manually."
+            throw NSError(domain: "RCTailRemoteUpdater", code: 9, userInfo: [
+                NSLocalizedDescriptionKey: "Cannot update \(targetApp.lastPathComponent) in \(parentDir.path) without write permission. Move RCTailRemote.app to ~/Applications or install the update manually."
             ])
         }
     }
@@ -732,7 +732,7 @@ extension AppUpdater {
         cleanup_stage(){
         case "$STAGE_DIR" in /*)
         base=$(/usr/bin/basename -- "$STAGE_DIR" 2>/dev/null || true)
-        case "$base" in CokacRemote-Update-*)
+        case "$base" in RCTailRemote-Update-*)
         [ "$STAGE_DIR" != "/" ] && [ "$STAGE_DIR" != "$TARGET_APP" ] && [ -d "$STAGE_DIR" ] && [ ! -L "$STAGE_DIR" ] && /bin/rm -rf -- "$STAGE_DIR" 2>/dev/null || true
         ;;esac;;esac
         }
@@ -747,7 +747,7 @@ extension AppUpdater {
         plist="$app/Contents/Info.plist"
         [ -f "$plist" ] && [ ! -L "$plist" ] || return 1
         bid=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$plist" 2>/dev/null) || return 1
-        [ "$bid" = "com.cokacdir.cokacremote" ] || return 1
+        [ "$bid" = "io.github.rcazussie-arch.rctailremote" ] || return 1
         ptype=$(/usr/libexec/PlistBuddy -c "Print :CFBundlePackageType" "$plist" 2>/dev/null) || return 1
         [ "$ptype" = "APPL" ] || return 1
         exec_name=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$plist" 2>/dev/null) || return 1
@@ -785,7 +785,7 @@ extension AppUpdater {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/bin/sh")
         proc.arguments = [
-            "-c", script, "cokacremote-updater",
+            "-c", script, "rctailremote-updater",
             String(pid), newAppURL.path, targetAppURL.path, stageDir.path, relaunchExecutable
         ]
         try proc.run()

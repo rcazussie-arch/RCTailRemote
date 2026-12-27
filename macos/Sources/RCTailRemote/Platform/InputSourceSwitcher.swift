@@ -32,7 +32,7 @@ enum InputSourceSwitcher {
 
     /// From a background app this can change the menu bar only, so it comes second.
     private static func selectDirectly(_ target: TISInputSource, _ done: @MainActor () -> Void = {}) -> Bool {
-        NSLog("CokacRemote: the focused app was not reached to switch the input source")
+        NSLog("RCTailRemote: the focused app was not reached to switch the input source")
         guard TISSelectInputSource(target) == noErr else { return false }
         done()
         return true
@@ -121,7 +121,7 @@ enum InputSourceSwitcher {
         return CFPropertyListCreateData(nil, request, .xmlFormat_v1_0, 0, nil)?.takeRetainedValue() as Data?
     }
 
-    nonisolated private static let queue = DispatchQueue(label: "com.cokacdir.cokacremote.input-source", qos: .userInteractive)
+    nonisolated private static let queue = DispatchQueue(label: "io.github.rcazussie-arch.rctailremote.input-source", qos: .userInteractive)
 
     /// Sends it through the port the Input menu uses and waits for the answer, off the main
     /// thread: an app that hangs takes until the time limits.

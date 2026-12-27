@@ -7,8 +7,8 @@ enum PlatformPermissions {
         ["screen": CGPreflightScreenCaptureAccess(), "control": AXIsProcessTrusted()]
     }
 
-    private static let screenPromptedKey = "CokacRemote.screenPermissionPrompted"
-    private static let controlPromptedKey = "CokacRemote.controlPermissionPrompted"
+    private static let screenPromptedKey = "RCTailRemote.screenPermissionPrompted"
+    private static let controlPromptedKey = "RCTailRemote.controlPermissionPrompted"
 
     @MainActor static func request(_ name: String) -> Bool {
         switch name {

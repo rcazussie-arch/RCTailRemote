@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import CokacRemote
+@testable import RCTailRemote
 
 /// What another device on the tailnet can do to the requests this host sends it.
 final class PeerHTTPTests: XCTestCase {

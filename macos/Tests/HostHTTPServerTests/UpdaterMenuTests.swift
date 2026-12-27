@@ -2,7 +2,7 @@ import AppKit
 import CommonCrypto
 import Foundation
 import XCTest
-@testable import CokacRemote
+@testable import RCTailRemote
 
 extension AppUpdater {
     @discardableResult
@@ -104,13 +104,13 @@ final class UpdaterMenuTests: XCTestCase {
         }
         initialWindowIDs = Set(NSApp.windows.map { ObjectIdentifier($0) })
         fixtureRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CokacRemote-UpdaterTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("RCTailRemote-UpdaterTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: fixtureRoot, withIntermediateDirectories: true)
         let defaultApp = try createAppBundle(
-            at: fixtureRoot.appendingPathComponent("Applications/CokacRemote.app", isDirectory: true),
+            at: fixtureRoot.appendingPathComponent("Applications/RCTailRemote.app", isDirectory: true),
             version: "2.0.0"
         )
-        defaultExecutableURL = defaultApp.appendingPathComponent("Contents/MacOS/CokacRemote")
+        defaultExecutableURL = defaultApp.appendingPathComponent("Contents/MacOS/RCTailRemote")
         let execURL = defaultExecutableURL!
         updater = AppUpdater(
             makeSessionConfiguration: {
@@ -150,7 +150,7 @@ final class UpdaterMenuTests: XCTestCase {
         version: String? = "2.0.0",
         bundleID: String = InstalledAppBundle.expectedBundleIdentifier,
         packageType: String = InstalledAppBundle.expectedPackageType,
-        executableName: String = "CokacRemote",
+        executableName: String = "RCTailRemote",
         actualExecutableName: String? = nil,
         adHocSign: Bool = false
     ) throws -> URL {
@@ -233,7 +233,7 @@ final class UpdaterMenuTests: XCTestCase {
             "platforms": [
                 "macos": [
                     "version": version,
-                    "url": "https://updates.tailremote.com/downloads/CokacRemote-\(version).zip",
+                    "url": "https://updates.tailremote.com/downloads/RCTailRemote-\(version).zip",
                     "sha256": String(repeating: "a", count: 64),
                 ],
             ],

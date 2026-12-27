@@ -103,21 +103,21 @@ packageTargets.append(contentsOf: [
         .define("ARGON2_NO_THREADS"),
         .unsafeFlags(["-I\(tailrtcRoot)/../shared/auth/argon2/include"])
     ]),
-    .executableTarget(name: "CokacRemote", dependencies: ["CTailRTC", "VirtualDisplay", "CPasswordAuth"]),
-    .testTarget(name: "HostHTTPServerTests", dependencies: ["CokacRemote"])
+    .executableTarget(name: "RCTailRemote", dependencies: ["CTailRTC", "VirtualDisplay", "CPasswordAuth"]),
+    .testTarget(name: "HostHTTPServerTests", dependencies: ["RCTailRemote"])
 ])
 
 if let webrtcDep {
     packageTargets.append(contentsOf: [
         .target(name: "RTCAudioDeviceSupport", dependencies: [webrtcDep]),
-        .testTarget(name: "MediaTransportTests", dependencies: ["CokacRemote", "RTCAudioDeviceSupport", webrtcDep])
+        .testTarget(name: "MediaTransportTests", dependencies: ["RCTailRemote", "RTCAudioDeviceSupport", webrtcDep])
     ])
 }
 
 let package = Package(
-    name: "CokacRemote",
+    name: "RCTailRemote",
     platforms: [.macOS(.v13)],
-    products: [.executable(name: "CokacRemote", targets: ["CokacRemote"])],
+    products: [.executable(name: "RCTailRemote", targets: ["RCTailRemote"])],
     dependencies: packageDeps,
     targets: packageTargets
 )

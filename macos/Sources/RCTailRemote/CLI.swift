@@ -2,8 +2,8 @@ import AppKit
 import CPasswordAuth
 import Foundation
 
-enum CokacRemoteCLI {
-    private static let notRunningMsg = "RCTailRemote is not running. Run `cokacremote start` first."
+enum RCTailRemoteCLI {
+    private static let notRunningMsg = "RCTailRemote is not running. Run `rctailremote start` first."
 
     static func shouldHandle(_ args: [String]) -> Bool {
         guard args.count >= 2 else { return false }
@@ -18,7 +18,7 @@ enum CokacRemoteCLI {
     static func activateExistingIfRunning() {
         let myPID = ProcessInfo.processInfo.processIdentifier
         let existing = NSRunningApplication
-            .runningApplications(withBundleIdentifier: "com.cokacdir.cokacremote")
+            .runningApplications(withBundleIdentifier: "io.github.rcazussie-arch.rctailremote")
             .contains { $0.processIdentifier != myPID }
         guard existing else { return }
         let status = (try? runOpen(["-a", resolveAppBundleURL().path])) ?? 0
@@ -75,21 +75,21 @@ enum CokacRemoteCLI {
         RCTailRemote - Remote desktop over Tailscale
 
         Usage:
-          cokacremote                         Open the RCTailRemote desktop window
-          cokacremote start [--headless]      Launch host in background and wait until ready
-          cokacremote stop                    Stop the running RCTailRemote host
-          cokacremote status                  Show host status, URL, displays, and online peers
-          cokacremote url                     Print this device's HTTPS remote desktop URL
-          cokacremote update                  Check for updates and install if available
-          cokacremote display add --width W --height H [--hidpi]
+          rctailremote                         Open the RCTailRemote desktop window
+          rctailremote start [--headless]      Launch host in background and wait until ready
+          rctailremote stop                    Stop the running RCTailRemote host
+          rctailremote status                  Show host status, URL, displays, and online peers
+          rctailremote url                     Print this device's HTTPS remote desktop URL
+          rctailremote update                  Check for updates and install if available
+          rctailremote display add --width W --height H [--hidpi]
                                              Create a virtual display
-          cokacremote display remove          Remove the virtual display
-          cokacremote password                Set or change the remote password
-          cokacremote log [N]                 Show the last N access log entries (default 50)
-          cokacremote direct off              Disable Direct Network listener
-          cokacremote direct rotate-token     Generate a new Direct Network access token
-          cokacremote wake <peer|mac>         Send Wake-on-LAN packet to an offline peer or MAC
-          cokacremote --help                  Show this help message
+          rctailremote display remove          Remove the virtual display
+          rctailremote password                Set or change the remote password
+          rctailremote log [N]                 Show the last N access log entries (default 50)
+          rctailremote direct off              Disable Direct Network listener
+          rctailremote direct rotate-token     Generate a new Direct Network access token
+          rctailremote wake <peer|mac>         Send Wake-on-LAN packet to an offline peer or MAC
+          rctailremote --help                  Show this help message
 
         Troubleshooting & agent guide: https://github.com/rcazussie-arch/RCTailRemote/blob/main/SKILL.md
         """)
@@ -103,7 +103,7 @@ enum CokacRemoteCLI {
         var count = 50
         if let first = args.first {
             guard args.count == 1, let parsed = Int(first), parsed > 0 else {
-                return fail("Usage: cokacremote log [N]")
+                return fail("Usage: rctailremote log [N]")
             }
             count = parsed
         }
@@ -151,7 +151,7 @@ enum CokacRemoteCLI {
 
     @inline(never)
     private static func runStop() -> Int32 {
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: "com.cokacdir.cokacremote")
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: "io.github.rcazussie-arch.rctailremote")
         let myPID = ProcessInfo.processInfo.processIdentifier
         var stopped = 0
         for app in running where app.processIdentifier != myPID {
@@ -178,7 +178,7 @@ enum CokacRemoteCLI {
         guard let status = fetchStatus() else {
             fputs("Status:   Not running\n", stderr)
             emitPeers(stream: stderr)
-            fputs("\nAction required:\n  - RCTailRemote is not running. Run `cokacremote start`.\n", stderr)
+            fputs("\nAction required:\n  - RCTailRemote is not running. Run `rctailremote start`.\n", stderr)
             return 1
         }
         return emitStatus(status, includePeers: true)
@@ -264,7 +264,7 @@ enum CokacRemoteCLI {
     @inline(never)
     private static func runDisplay(args: [String]) -> Int32 {
         guard let action = args.first else {
-            return failC("Usage: cokacremote display add --width W --height H [--hidpi] | remove")
+            return failC("Usage: rctailremote display add --width W --height H [--hidpi] | remove")
         }
         switch action {
         case "add":
@@ -311,7 +311,7 @@ enum CokacRemoteCLI {
     @inline(never)
     private static func runDirect(args: [String]) -> Int32 {
         guard let action = args.first else {
-            return failC("Usage: cokacremote direct on [--port N] | off | rotate-token")
+            return failC("Usage: rctailremote direct on [--port N] | off | rotate-token")
         }
         var setEnabled: Bool?
         var setPort: Int?
@@ -360,7 +360,7 @@ enum CokacRemoteCLI {
                 urls.append(DirectNetwork.shareURL(ip: iface.address, port: cfg.port, token: cfg.token))
             }
             let state = cfg.enabled ? "enabled" : "disabled"
-            outKV("Direct:   ", state + " (port " + String(cfg.port) + "; starts on next `cokacremote start`)")
+            outKV("Direct:   ", state + " (port " + String(cfg.port) + "; starts on next `rctailremote start`)")
             if cfg.enabled, !urls.isEmpty { printSectionC("URLs:", urls) }
             return 0
         case .transportError(let message):
@@ -393,7 +393,7 @@ enum CokacRemoteCLI {
                 broadcastOverride = args[i + 1]
                 i += 2
             } else if arg == "--help" || arg == "-h" {
-                puts("Usage: cokacremote wake <peer|mac> [--broadcast <ip>]")
+                puts("Usage: rctailremote wake <peer|mac> [--broadcast <ip>]")
                 return 0
             } else if arg.hasPrefix("-") {
                 return fail("Unknown flag: " + arg)
@@ -405,7 +405,7 @@ enum CokacRemoteCLI {
             }
         }
         guard let target, !target.isEmpty else {
-            return failC("Usage: cokacremote wake <peer|mac> [--broadcast <ip>]")
+            return failC("Usage: rctailremote wake <peer|mac> [--broadcast <ip>]")
         }
         if let broadcastOverride, !WakeOnLAN.isValidBroadcastIPv4(broadcastOverride) {
             return fail("Invalid broadcast IPv4 address: " + broadcastOverride)
@@ -426,7 +426,7 @@ enum CokacRemoteCLI {
                     return fail(error.localizedDescription)
                 }
             }
-            return fail("No cached MAC address found for '" + target + "'. Run `cokacremote status` while the peer is online first, or pass a MAC address (XX:XX:XX:XX:XX:XX).")
+            return fail("No cached MAC address found for '" + target + "'. Run `rctailremote status` while the peer is online first, or pass a MAC address (XX:XX:XX:XX:XX:XX).")
         }
 
         do {
@@ -476,10 +476,10 @@ enum CokacRemoteCLI {
         let tailscaleReady = url?.isEmpty == false && networkError == nil
         let directReady = directEnabled && boolVal(direct, "listening") && !directURLs.isEmpty && direct?["error"] == nil
         if !tailscaleReady && !directReady {
-            actions.append(rawStr(direct, "error") ?? networkError ?? "Connect Tailscale and enable HTTPS on your tailnet, or enable Direct Network (`cokacremote direct on`).")
+            actions.append(rawStr(direct, "error") ?? networkError ?? "Connect Tailscale and enable HTTPS on your tailnet, or enable Direct Network (`rctailremote direct on`).")
         }
         if displays.isEmpty {
-            actions.append("No display detected. Run `cokacremote display add --width 1920 --height 1080 --hidpi` to create a virtual display.")
+            actions.append("No display detected. Run `rctailremote display add --width 1920 --height 1080 --hidpi` to create a virtual display.")
         }
 
         let ready = actions.isEmpty
@@ -506,7 +506,7 @@ enum CokacRemoteCLI {
         outKV("Device:   ", rawStr(status, "name") ?? "Mac")
         if let version, !version.isEmpty {
             if let availableVersion, !availableVersion.isEmpty, availableVersion != version {
-                outKV("Version:  ", version + " (" + availableVersion + " available; run `cokacremote update`)")
+                outKV("Version:  ", version + " (" + availableVersion + " available; run `rctailremote update`)")
             } else {
                 outKV("Version:  ", version)
             }
@@ -762,11 +762,11 @@ enum CokacRemoteCLI {
         if bundleURL.pathExtension == "app" {
             return bundleURL
         }
-        let systemApp = URL(fileURLWithPath: "/Applications/CokacRemote.app")
+        let systemApp = URL(fileURLWithPath: "/Applications/RCTailRemote.app")
         if FileManager.default.fileExists(atPath: systemApp.path) {
             return systemApp
         }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/CokacRemote.app")
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/RCTailRemote.app")
     }
 
     @inline(never)

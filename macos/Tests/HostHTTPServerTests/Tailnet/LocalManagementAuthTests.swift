@@ -1,14 +1,14 @@
 import Darwin
 import Foundation
 import XCTest
-@testable import CokacRemote
+@testable import RCTailRemote
 
 final class LocalManagementAuthTests: XCTestCase {
     private var root: URL!
 
     override func setUp() async throws {
         root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CokacRemote-local-auth-\(UUID().uuidString)")
+            .appendingPathComponent("RCTailRemote-local-auth-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 

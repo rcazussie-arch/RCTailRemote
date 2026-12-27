@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import CokacRemote
+@testable import RCTailRemote
 
 final class SessionOwnershipTests: XCTestCase {
     private let sampleSDP = [

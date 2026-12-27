@@ -1,12 +1,12 @@
 import Foundation
 import XCTest
-@testable import CokacRemote
+@testable import RCTailRemote
 
 final class AccessLogTests: XCTestCase {
     private var root: URL!
 
     override func setUp() {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("CokacRemote-access-log-\(UUID().uuidString)")
+        root = FileManager.default.temporaryDirectory.appendingPathComponent("RCTailRemote-access-log-\(UUID().uuidString)")
     }
 
     override func tearDown() {

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds CokacRemote.app for macOS, packages it as a signed and notarized DMG, and
+# Builds RCTailRemote.app for macOS, packages it as a signed and notarized DMG, and
 # prepares the release: checksums, release notes and a git tag.
 #
 #   scripts/make-dmg.sh
@@ -129,7 +129,7 @@ ARCH="$ARCH" SIGN_IDENTITY="$SIGN_IDENTITY" NOTARY_PROFILE="$NOTARY_PROFILE" APP
   ./macos/release.sh
 
 # ---- 5. Check what was built ----
-APP=macos/.build/CokacRemote.app
+APP=macos/.build/RCTailRemote.app
 DMG="$DIST/RCTailRemote-$VERSION-$ARCH.dmg"
 ZIP="$DIST/RCTailRemote-$VERSION-$ARCH.zip"
 [[ -f "$DMG" ]] || fail "the DMG was not created: $DMG"
@@ -169,7 +169,7 @@ $CHANGES
 
 ## Install
 
-1. Open \`$(basename "$DMG")\` and drag the app (\`CokacRemote.app\`) to Applications.
+1. Open \`$(basename "$DMG")\` and drag the app (\`RCTailRemote.app\`) to Applications.
 2. Start it, grant Screen Recording and Accessibility when asked, and set the remote
    password in the footer of the hub window. Remote access is refused until one is set.
 3. On another device signed in to the same Tailscale network, open the address shown in
@@ -194,7 +194,7 @@ $(cat "$SUMS")
 This release was built from tag [\`$TAG\`]($REPO_URL/tree/$TAG) (commit \`$COMMIT\`).
 That tag is the complete corresponding source of these binaries, under the GNU Affero
 General Public License v3.0. The license, notices and third-party notices are also
-inside the app, in \`CokacRemote.app/Contents/Resources\`.
+inside the app, in \`RCTailRemote.app/Contents/Resources\`.
 NOTES_EOF
 
 # ---- 7. Tag ----

@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 import XCTest
-@testable import CokacRemote
+@testable import RCTailRemote
 
 final class OldRootPartsTests: XCTestCase {
     /// What was done on a Mac in the given state, and how it ended.
@@ -78,7 +78,7 @@ final class OldRootPartsTests: XCTestCase {
     func testFilesAndFoldersAreDeletedAndMissingOnesIgnored() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("cr-old-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
-        let folder = root.appendingPathComponent("PreLogin.noindex/CokacRemote.app")
+        let folder = root.appendingPathComponent("PreLogin.noindex/RCTailRemote.app")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = root.appendingPathComponent("prelogin.json")
         let other = root.appendingPathComponent("settings.json")

@@ -5,18 +5,19 @@ import ServiceManagement
 
 @main
 @MainActor
-enum CokacRemoteApp {
+enum RCTailRemoteApp {
     static func main() {
         // Started by macOS on a Mac where an earlier version installed its root daemon.
         if CommandLine.arguments.contains("--daemon") {
             OldRootParts.runAsDaemon()
         }
-        if CokacRemoteCLI.shouldHandle(CommandLine.arguments) {
-            CokacRemoteCLI.run(CommandLine.arguments)
+        if RCTailRemoteCLI.shouldHandle(CommandLine.arguments) {
+            RCTailRemoteCLI.run(CommandLine.arguments)
         }
         if CommandLine.arguments.count == 1 {
-            CokacRemoteCLI.activateExistingIfRunning()
+            RCTailRemoteCLI.activateExistingIfRunning()
         }
+        LegacyInstall.adopt()
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
@@ -99,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
                 defaults.set(true, forKey: "ConfiguredLoginItem")
             } catch {
-                NSLog("CokacRemote login item: %@", error.localizedDescription)
+                NSLog("RCTailRemote login item: %@", error.localizedDescription)
             }
         }
 
@@ -164,7 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             do { try await server.run() }
             catch {
                 startupError = error.localizedDescription
-                NSLog("CokacRemote HTTP: %@", error.localizedDescription)
+                NSLog("RCTailRemote HTTP: %@", error.localizedDescription)
             }
         }
         if !loginLaunch { showMainWindow(refreshPeers: false) }
@@ -193,7 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if self.host.directConfig.enabled {
                     self.host.updateDirect(enabled: true) { [weak self] result in
                         if case .failure(let error) = result {
-                            NSLog("CokacRemote Direct Network: %@", error.localizedDescription)
+                            NSLog("RCTailRemote Direct Network: %@", error.localizedDescription)
                         } else {
                             self?.mainWindow?.model.refreshLocal()
                         }
@@ -223,7 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     )
     private var wakeObserver: NSObjectProtocol?
     private var pathMonitor: NWPathMonitor?
-    private let pathMonitorQueue = DispatchQueue(label: "com.cokacdir.cokacremote.path-monitor", qos: .utility)
+    private let pathMonitorQueue = DispatchQueue(label: "io.github.rcazussie-arch.rctailremote.path-monitor", qos: .utility)
     private var lastNetworkPathStatus: NWPath.Status?
 
     private func startTailnetObservers() {
@@ -312,7 +313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             host.access = nil
             host.networkError = error.localizedDescription
             if logErrors {
-                NSLog("CokacRemote Tailscale: %@", error.localizedDescription)
+                NSLog("RCTailRemote Tailscale: %@", error.localizedDescription)
             }
         }
         mainWindow?.model.refreshLocal()
@@ -544,7 +545,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private static func matchesViewerTitle(_ title: String, prefixes: [String]) -> Bool {
         let lower = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard lower.contains("cokacremote") else { return false }
+        guard lower.contains("rctailremote") else { return false }
         return prefixes.contains { lower.hasPrefix($0) }
     }
 

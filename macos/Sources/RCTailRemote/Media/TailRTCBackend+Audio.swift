@@ -180,7 +180,7 @@ final class AudioToolboxOpusEncoder {
 }
 
 final class TailRTCSystemAudioOutput: NSObject, SCStreamOutput {
-    let queue = DispatchQueue(label: "cokacremote.tailrtc-system-audio", qos: .userInitiated)
+    let queue = DispatchQueue(label: "rctailremote.tailrtc-system-audio", qos: .userInitiated)
     private let onPCM: (UnsafeBufferPointer<Int16>) -> Void
     private var scratch: [Int16] = [Int16](repeating: 0, count: 2048)
 

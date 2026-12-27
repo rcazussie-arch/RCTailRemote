@@ -38,7 +38,7 @@ mkdir -p "$dist"
 
 ../tailrtc/scripts/build_mbedtls_min.sh
 COKACREMOTE_UI_TEST=0 ./build.sh
-app="$PWD/.build/CokacRemote.app"
+app="$PWD/.build/RCTailRemote.app"
 base="RCTailRemote-${version}-${arch}"
 zip_path="$dist/${base}.zip"
 tar_xz_path="$dist/${base}.tar.xz"
@@ -77,7 +77,7 @@ verify_codesign_metadata() {
 rm -f "$zip_path" "$tar_xz_path" "$dmg_path"
 rm -rf "$staging"
 mkdir -p "$staging"
-cp -R "$app" "$staging/CokacRemote.app"
+cp -R "$app" "$staging/RCTailRemote.app"
 cp Packaging/Connection-Guide.txt "$staging/Connection-Guide.txt"
 ln -s /Applications "$staging/Applications"
 
@@ -111,7 +111,7 @@ else
     ls -lh "$dmg_path" "$zip_path"
 fi
 
-bin_bytes=$(stat -f%z "$app/Contents/MacOS/CokacRemote")
+bin_bytes=$(stat -f%z "$app/Contents/MacOS/RCTailRemote")
 web_bytes=$(find "$app/Contents/Resources/Web" -type f -exec stat -f%z {} + | awk '{s+=$1} END {print s+0}')
 dmg_bytes=$(stat -f%z "$dmg_path")
 xz_bytes=0

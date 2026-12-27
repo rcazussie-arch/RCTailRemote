@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import CokacRemote
+@testable import RCTailRemote
 
 final class HostHTTPServerServeAvailabilityTests: XCTestCase {
     private var root: URL!
@@ -15,7 +15,7 @@ final class HostHTTPServerServeAvailabilityTests: XCTestCase {
 
     override func setUp() async throws {
         root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CokacRemote-serve-avail-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("RCTailRemote-serve-avail-\(UUID().uuidString)", isDirectory: true)
         let webRoot = root.appendingPathComponent("Web", isDirectory: true)
         try FileManager.default.createDirectory(at: webRoot, withIntermediateDirectories: true)
         try Data("<!doctype html><title>Serve Test</title>".utf8)

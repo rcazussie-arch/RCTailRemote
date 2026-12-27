@@ -68,28 +68,28 @@ if [[ "$configuration" == "release" ]]; then
     rm -rf "$ld_probe_dir"
 fi
 export COKACREMOTE_SKIP_WEBRTC=1
-swift build -c "$configuration" --arch "$arch" --product CokacRemote "${build_flags[@]}"
+swift build -c "$configuration" --arch "$arch" --product RCTailRemote "${build_flags[@]}"
 products=$(swift build -c "$configuration" --arch "$arch" --show-bin-path)
-app="$PWD/.build/CokacRemote.app"
+app="$PWD/.build/RCTailRemote.app"
 
 rm -rf "$app/Contents/Frameworks"
 mkdir -p "$app/Contents/"{MacOS,Resources,Library/LaunchDaemons}
 cp Packaging/Info.plist "$app/Contents/Info.plist"
 rm -f "$app/Contents/Resources/Assets.car"
-cp Packaging/CokacRemote.icns "$app/Contents/Resources/"
+cp Packaging/RCTailRemote.icns "$app/Contents/Resources/"
 # Every copy of the app carries its license and notices (AGPL-3.0 sections 4 to 6).
 cp ../LICENSE ../NOTICE.md ../THIRD_PARTY_LICENSES.md "$app/Contents/Resources/"
 # Only to unregister the daemon of versions up to 1.4.8 (see OldRootParts.swift).
 cp Packaging/com.cokacdir.cokacremote.daemon.plist "$app/Contents/Library/LaunchDaemons/"
-cp "$products/CokacRemote" "$app/Contents/MacOS/"
+cp "$products/RCTailRemote" "$app/Contents/MacOS/"
 rsync -a --delete ../web/ "$app/Contents/Resources/Web/"
 
 if [[ "$configuration" == "release" ]]; then
-    # Served dynamically (180x180 PNG cached from CokacRemote.icns) by Server.swift.
+    # Served dynamically (180x180 PNG cached from RCTailRemote.icns) by Server.swift.
     rm -f "$app/Contents/Resources/Web/icon-180.png"
     python3 ../scripts/set-source-link.py "$app/Contents/Resources/Web"
     python3 ../scripts/minify-web.py "$app/Contents/Resources/Web"
-    strip -N "$app/Contents/MacOS/CokacRemote"
+    strip -N "$app/Contents/MacOS/RCTailRemote"
 fi
 
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then
@@ -97,7 +97,7 @@ if [[ -n "${SIGN_IDENTITY:-}" ]]; then
 else
     identities=$(security find-identity -v -p codesigning)
     identity=""
-    for installed in "$HOME/Applications/CokacRemote.app" "/Applications/CokacRemote.app"; do
+    for installed in {"$HOME",}/Applications/{RCTailRemote,CokacRemote}.app; do
         if [[ -d "$installed" ]]; then
             installed_auth=$(codesign -dvv "$installed" 2>&1 | awk -F= '/^Authority=/{print $2; exit}')
             if [[ -n "$installed_auth" ]] && grep -Fq "\"$installed_auth\"" <<< "$identities"; then

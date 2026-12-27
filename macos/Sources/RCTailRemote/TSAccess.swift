@@ -3,7 +3,7 @@ import Foundation
 import os
 import Security
 
-/// CokacRemote receives HTTPS signaling through a private Tailscale Serve route.
+/// RCTailRemote receives HTTPS signaling through a private Tailscale Serve route.
 /// The media socket is negotiated separately using the host's tailnet address.
 struct TSAccess: Sendable {
     static let localPort: UInt16 = 17581

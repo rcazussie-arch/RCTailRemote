@@ -118,9 +118,9 @@ actor HostHTTPServer {
     private var remoteOrigin: String?
     private var remoteAvailable = false
 
-    /// Thread-safe lazily-cached 180×180 PNG rendered once from `CokacRemote.icns` in the app bundle.
+    /// Thread-safe lazily-cached 180×180 PNG rendered once from `RCTailRemote.icns` in the app bundle.
     static let cachedAppleTouchIconPNG: Data? = {
-        guard let url = Bundle.main.url(forResource: "CokacRemote", withExtension: "icns") else {
+        guard let url = Bundle.main.url(forResource: "RCTailRemote", withExtension: "icns") else {
             return nil
         }
         return renderAppleTouchIconPNG(from: url)
@@ -281,7 +281,7 @@ actor HostHTTPServer {
             do { try await newServer.run { request in await self.httpResponseDirect(to: request) } }
             catch is CancellationError { }
             catch {
-                NSLog("CokacRemote Direct HTTP: %@", error.localizedDescription)
+                NSLog("RCTailRemote Direct HTTP: %@", error.localizedDescription)
             }
         }
         do {

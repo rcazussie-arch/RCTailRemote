@@ -1,5 +1,5 @@
 import XCTest
-@testable import CokacRemote
+@testable import RCTailRemote
 
 final class AudioEncoderTests: XCTestCase {
     /// Noise takes the largest packets. All of them must be small enough to be sent, and

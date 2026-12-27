@@ -60,7 +60,7 @@ enum OldRootParts {
             try unregisterDaemon()
         } catch {
             // Tried again at the next start.
-            NSLog("CokacRemote: the old daemon could not be unregistered: %@", error.localizedDescription)
+            NSLog("RCTailRemote: the old daemon could not be unregistered: %@", error.localizedDescription)
             if daemonIsRegistered() { return .daemonLeft(error.localizedDescription) }
         }
         return .clean
@@ -88,7 +88,7 @@ enum OldRootParts {
             } catch let error as CocoaError where error.code == .fileNoSuchFile {
                 continue
             } catch {
-                NSLog("CokacRemote: could not delete %@: %@", path, error.localizedDescription)
+                NSLog("RCTailRemote: could not delete %@: %@", path, error.localizedDescription)
             }
         }
     }
