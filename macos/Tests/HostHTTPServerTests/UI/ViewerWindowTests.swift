@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import XCTest
 @testable import RCTailRemote
 
@@ -49,5 +49,16 @@ final class ViewerWindowTests: XCTestCase {
         for other in ["http://mini.example.ts.net:7443/", "https://mini.example.ts.net/", "https://other.example.ts.net:7443/", "about:blank"] {
             XCTAssertFalse(ViewerWindow.sameOrigin(host, URL(string: other)), other)
         }
+    }
+
+    func testPrivateClipboardTextStaysHere() {
+        let board = NSPasteboard(name: NSPasteboard.Name("RCTailRemoteViewerTests"))
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        XCTAssertNil(ViewerWindow.sharedText(of: board))
+        board.setString("a\r\nb", forType: .string)
+        XCTAssertEqual(ViewerWindow.sharedText(of: board), "a\nb")
+        board.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+        XCTAssertNil(ViewerWindow.sharedText(of: board))
     }
 }

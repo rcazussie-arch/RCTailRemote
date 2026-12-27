@@ -5,7 +5,8 @@ import WebKit
 /// never sees because macOS acts on them first. It needs nothing from the host, so hosts of
 /// earlier versions work too.
 @MainActor
-final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate,
+    WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
     private static var open: [ViewerWindow] = []
 
     private let url: URL
@@ -18,7 +19,11 @@ final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
     private var tapSource: CFRunLoopSource?
     private var remoteShown = false
     private var loaded = false
+    private var clipboardTimer: Timer?
+    private var sharedClipboard = -1 // the clipboard state the remote computer already has
     private static var sendsShortcuts = true
+    static var pasteboard = NSPasteboard.general // tests use one of their own
+    private static let clipboardOffKey = "ViewerClipboardOff"
     private static var askedForPermission = false
 
     /// Shows the window for a computer, making one if there is none.
@@ -42,6 +47,8 @@ final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.addUserScript(WKUserScript(
             source: Self.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient))
+        config.userContentController.addUserScript(WKUserScript(
+            source: Self.pageScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         webView = WKWebView(frame: .zero, configuration: config)
         let area = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
         window = NSWindow(
@@ -49,6 +56,7 @@ final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         super.init()
         config.userContentController.add(self, contentWorld: .defaultClient, name: "viewer")
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "viewerPage")
         webView.navigationDelegate = self
         webView.uiDelegate = self
         window.title = name
@@ -173,21 +181,134 @@ final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
         if remoteShown && !shown { letGo() }
         remoteShown = shown
         updateTap()
+        updateClipboard()
+    }
+
+    // MARK: Clipboard and full screen
+
+    /// Runs in the page itself. The page may use the clipboard only right after a click, and its
+    /// own full screen would move the remote screen to another window, away from the shortcuts.
+    /// This window does both instead.
+    static let pageScript = """
+    (() => {
+      const ask = (message) => window.webkit.messageHandlers.viewerPage.postMessage(message);
+      const define = (object, name, value) => Object.defineProperty(object, name, { configurable: true, ...value });
+      if (navigator.clipboard) {
+        define(navigator.clipboard, 'read', { value: undefined });
+        define(navigator.clipboard, 'readText', { value: () => ask({ type: 'read' }) });
+        define(navigator.clipboard, 'writeText', { value: (text) => ask({ type: 'write', text: String(text) }) });
+      }
+      let full = false;
+      define(document, 'fullscreenEnabled', { get: () => true });
+      define(document, 'fullscreenElement', { get: () => (full ? document.getElementById('viewer') : null) });
+      define(document, 'exitFullscreen', { value: () => ask({ type: 'fullscreen', on: false }) });
+      define(Element.prototype, 'requestFullscreen', { value: () => ask({ type: 'fullscreen', on: true }) });
+      document.addEventListener('rcviewer-fullscreen', ({ detail }) => {
+        if (detail === full) return;
+        full = detail;
+        document.dispatchEvent(new Event('fullscreenchange'));
+      });
+    })();
+    """
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard message.frameInfo.isMainFrame, Self.sameOrigin(message.frameInfo.request.url, url),
+              let body = message.body as? [String: Any] else { return replyHandler(nil, "refused") }
+        switch body["type"] as? String {
+        case "write":
+            guard window.isKeyWindow, let text = body["text"] as? String else { return replyHandler(nil, "refused") }
+            let board = Self.pasteboard
+            // Text both sides already have is left alone: writing it would only cost it its formatting.
+            if board.string(forType: .string).map(Self.plain) != Self.plain(text) {
+                board.clearContents()
+                board.setString(text, forType: .string)
+            }
+            sharedClipboard = board.changeCount
+            replyHandler(nil, nil)
+        case "read":
+            guard window.isKeyWindow, Self.sharesClipboard else { return replyHandler(nil, "refused") }
+            replyHandler(Self.sharedText(of: Self.pasteboard) ?? "", nil)
+        case "fullscreen":
+            if let on = body["on"] as? Bool, on != window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
+            replyHandler(nil, nil)
+        default:
+            replyHandler(nil, "refused")
+        }
+    }
+
+    private static var sharesClipboard: Bool { !UserDefaults.standard.bool(forKey: clipboardOffKey) }
+
+    private static func plain(_ text: String) -> String {
+        text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+    }
+
+    /// What may leave this Mac without a paste key: text that no password manager marked as private.
+    static func sharedText(of board: NSPasteboard) -> String? {
+        let hidden = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"]
+        guard !(board.types ?? []).contains(where: { hidden.contains($0.rawValue) }),
+              let text = board.string(forType: .string), !text.isEmpty, text.utf16.count <= 1 << 20 else { return nil }
+        return plain(text)
+    }
+
+    /// Watches the clipboard while the remote screen is in front. What is copied while another
+    /// window is in front waits until the user comes back.
+    private func updateClipboard() {
+        clipboardTimer?.invalidate()
+        clipboardTimer = nil
+        guard Self.sharesClipboard, remoteShown, window.isKeyWindow else { return }
+        sendClipboard()
+        clipboardTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sendClipboard() }
+        }
+    }
+
+    private func sendClipboard() {
+        let board = Self.pasteboard
+        guard board.changeCount != sharedClipboard else { return }
+        sharedClipboard = board.changeCount
+        guard let text = Self.sharedText(of: board) else { return }
+        // The page's own module instance holds the sign-in.
+        webView.callAsyncJavaScript(
+            "const { api } = await import(new URL('/api.js', location.origin).href); await api('/api/clipboard', 'POST', { text });",
+            arguments: ["text": text], in: nil, in: .page
+        ) { result in
+            if case .failure(let error) = result {
+                NSLog("RCTailRemote viewer: clipboard not sent (%ld)", (error as NSError).code)
+            }
+        }
+    }
+
+    private func reportFullscreen(_ on: Bool) {
+        webView.evaluateJavaScript("document.dispatchEvent(new CustomEvent('rcviewer-fullscreen', { detail: \(on) }))",
+                                   in: nil, in: .page, completionHandler: nil)
+    }
+
+    func windowDidEnterFullScreen(_ notification: Notification) { reportFullscreen(true) }
+    func windowDidExitFullScreen(_ notification: Notification) { reportFullscreen(false) }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        reportFullscreen(window.styleMask.contains(.fullScreen)) // after a reload
     }
 
     // MARK: Window
 
-    func windowDidBecomeKey(_ notification: Notification) { updateTap() }
+    func windowDidBecomeKey(_ notification: Notification) {
+        updateTap()
+        updateClipboard()
+    }
 
     func windowDidResignKey(_ notification: Notification) {
         letGo()
         stopTap()
+        updateClipboard()
     }
 
     func windowWillClose(_ notification: Notification) {
         Self.open.removeAll { $0 === self }
         remoteShown = false
         stopTap()
+        updateClipboard()
         titleObservation = nil
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
@@ -238,7 +359,9 @@ final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         loaded = true
         remoteShown = false
+        sharedClipboard = -1
         stopTap()
+        updateClipboard()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -249,6 +372,7 @@ final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         remoteShown = false
         stopTap()
+        updateClipboard()
         webView.reload()
     }
 
@@ -270,6 +394,9 @@ final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
         let view = NSMenu(title: ko ? "원격 화면" : "Remote Screen")
         view.addItem(withTitle: ko ? "시스템 단축키를 원격으로 보내기" : "Send System Shortcuts to the Remote Computer",
                      action: #selector(toggleShortcuts(_:)), keyEquivalent: "")
+        view.addItem(withTitle: ko ? "이 Mac의 클립보드를 자동으로 공유" : "Share This Mac's Clipboard Automatically",
+                     action: #selector(toggleClipboard(_:)), keyEquivalent: "")
+        view.addItem(withTitle: ko ? "전체 화면" : "Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "")
         view.addItem(withTitle: ko ? "새로 고침" : "Reload", action: #selector(reloadPage(_:)), keyEquivalent: "")
         view.addItem(withTitle: ko ? "브라우저로 열기" : "Open in Browser", action: #selector(openBrowser(_:)), keyEquivalent: "")
         for menu in [edit, view] {
@@ -285,6 +412,11 @@ final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
         updateTap()
     }
 
+    @objc private func toggleClipboard(_ sender: Any?) {
+        UserDefaults.standard.set(Self.sharesClipboard, forKey: Self.clipboardOffKey)
+        updateClipboard()
+    }
+
     @objc private func reloadPage(_ sender: Any?) { webView.reload() }
     @objc private func openBrowser(_ sender: Any?) { switchToBrowser() }
 
@@ -297,6 +429,7 @@ final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
 extension ViewerWindow: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(toggleShortcuts(_:)) { item.state = Self.sendsShortcuts ? .on : .off }
+        if item.action == #selector(toggleClipboard(_:)) { item.state = Self.sharesClipboard ? .on : .off }
         return true
     }
 }
