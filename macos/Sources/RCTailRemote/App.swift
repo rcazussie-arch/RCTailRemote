@@ -17,7 +17,6 @@ enum RCTailRemoteApp {
         if CommandLine.arguments.count == 1 {
             RCTailRemoteCLI.activateExistingIfRunning()
         }
-        LegacyInstall.adopt()
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate

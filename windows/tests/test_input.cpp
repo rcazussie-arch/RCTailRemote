@@ -530,12 +530,12 @@ void testLiveSendInput() {
     WNDCLASSW wc{};
     wc.lpfnWndProc = liveWndProc;
     wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"CokacRemoteInputLiveTest";
+    wc.lpszClassName = L"RCTailRemoteInputLiveTest";
     RegisterClassW(&wc);
 
     LiveCapture cap;
     HWND hwnd = CreateWindowExW(
-        WS_EX_TOPMOST, wc.lpszClassName, L"CokacRemote Input Live Test",
+        WS_EX_TOPMOST, wc.lpszClassName, L"RCTailRemote Input Live Test",
         WS_POPUP | WS_VISIBLE, 40, 40, 240, 120,
         nullptr, nullptr, wc.hInstance, nullptr);
     CHECK(hwnd != nullptr);

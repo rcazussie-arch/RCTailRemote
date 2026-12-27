@@ -97,7 +97,7 @@ if [[ -n "${SIGN_IDENTITY:-}" ]]; then
 else
     identities=$(security find-identity -v -p codesigning)
     identity=""
-    for installed in {"$HOME",}/Applications/{RCTailRemote,CokacRemote}.app; do
+    for installed in {"$HOME",}/Applications/RCTailRemote.app; do
         if [[ -d "$installed" ]]; then
             installed_auth=$(codesign -dvv "$installed" 2>&1 | awk -F= '/^Authority=/{print $2; exit}')
             if [[ -n "$installed_auth" ]] && grep -Fq "\"$installed_auth\"" <<< "$identities"; then

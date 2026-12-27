@@ -21,7 +21,7 @@ static std::wstring makeTempDir() {
     DWORD n = GetTempPathW(ARRAYSIZE(tmp), tmp);
     CHECK(n > 0 && n < ARRAYSIZE(tmp));
     wchar_t dir[MAX_PATH]{};
-    swprintf_s(dir, L"%sCokacRemoteAccessLogTest-%lu-%llu", tmp, GetCurrentProcessId(), GetTickCount64());
+    swprintf_s(dir, L"%sRCTailRemoteAccessLogTest-%lu-%llu", tmp, GetCurrentProcessId(), GetTickCount64());
     CHECK(tv::fs::createDirectories(dir));
     return std::wstring(dir);
 }

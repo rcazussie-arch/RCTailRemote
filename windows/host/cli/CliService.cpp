@@ -38,8 +38,8 @@ bool launchTrayDetached() {
 }
 
 void ensureTrayRunning() {
-    if (FindWindowW(L"CokacRemoteHost", nullptr)) return;
-    if (HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\CokacRemote.Tray")) {
+    if (FindWindowW(L"RCTailRemoteHost", nullptr)) return;
+    if (HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\RCTailRemote.Tray")) {
         CloseHandle(m);
         return;
     }
@@ -164,7 +164,7 @@ int runStop() {
     } else if (serviceAttempted && !serviceErr.empty()) {
         return fail(serviceErr);
     }
-    if (HWND wnd = FindWindowW(L"CokacRemoteHost", nullptr)) {
+    if (HWND wnd = FindWindowW(L"RCTailRemoteHost", nullptr)) {
         DWORD pid = 0;
         GetWindowThreadProcessId(wnd, &pid);
         HANDLE proc = pid ? OpenProcess(SYNCHRONIZE, FALSE, pid) : nullptr;

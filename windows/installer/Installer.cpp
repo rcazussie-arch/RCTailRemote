@@ -1,4 +1,3 @@
-#include "LegacyInstall.h"
 #include "I18n.h"
 #include "InstallerInternal.h"
 #include "SetupError.h"
@@ -28,7 +27,7 @@ using Microsoft::WRL::ComPtr;
 namespace i18n = tv::i18n;
 using namespace installer;
 
-constexpr wchar_t kClassName[] = L"CokacRemote.SetupWindow";
+constexpr wchar_t kClassName[] = L"RCTailRemote.SetupWindow";
 constexpr UINT kInstallDoneMsg = WM_APP + 1;
 
 enum ControlId {
@@ -375,7 +374,7 @@ void pickInstallFolder() {
             if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path) {
                 std::wstring chosen(path);
                 CoTaskMemFree(path);
-                if (_wcsicmp(tv::fs::filename(chosen).c_str(), L"CokacRemote") != 0 &&
+                if (_wcsicmp(tv::fs::filename(chosen).c_str(), L"RCTailRemote") != 0 &&
                     _wcsicmp(tv::fs::filename(chosen).c_str(), L"RCTailRemote") != 0)
                     chosen = tv::fs::join(chosen, L"RCTailRemote");
                 std::wstring err;
@@ -399,9 +398,9 @@ bool isUserHostRunning() {
         }
         return GetLastError() == ERROR_ACCESS_DENIED;
     };
-    if (checkMutex(L"Local\\CokacRemote.Host") || checkMutex(L"Local\\CokacRemote.Tray"))
+    if (checkMutex(L"Local\\RCTailRemote.Host") || checkMutex(L"Local\\RCTailRemote.Tray"))
         return true;
-    return FindWindowW(L"CokacRemoteHost", nullptr) != nullptr;
+    return FindWindowW(L"RCTailRemoteHost", nullptr) != nullptr;
 }
 
 void startWork() {
@@ -633,8 +632,6 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
         std::unique_ptr<std::wstring> err(reinterpret_cast<std::wstring *>(b));
         if (ok) {
             gState = State::Done;
-            // The elevated part may have run as another user.
-            if (gMode == Mode::Install) tv::legacy::adoptUserData(gInstallDir);
             if (gMode == Mode::Install && gWasUserHostRunning && !gAutoRelaunched) {
                 auto app = tv::fs::join(gInstallDir, L"RCTailRemote.exe");
                 if (tv::fs::exists(app)) {

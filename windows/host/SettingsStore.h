@@ -19,14 +19,6 @@ JsonDoc read();
 // Holds a process-wide mutex across read -> mutate -> atomic temp-file replace.
 bool update(const std::function<void(MutJsonVal)>& mutate, std::string* err = nullptr);
 
-// Settings of versions up to 1.4.13, in %ProgramData%\\CokacRemote. read() falls back to them
-// until adoptLegacy() has written them to the new place. removeLegacy() deletes the old ones
-// only once the new file is there.
-enum class Adopt { Nothing, Moved, Failed };
-Adopt adoptLegacy(std::string* err = nullptr);
-void discardAdopted(); // after Moved: the older version goes on with its own file
-void removeLegacy();
-
 std::string generateLocalKey();
 bool isValidLocalKey(std::string_view key);
 std::wstring defaultLocalKeyPath();

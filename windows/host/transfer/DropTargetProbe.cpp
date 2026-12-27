@@ -156,7 +156,7 @@ bool isOwnWindow(HWND root) {
     DWORD pid = 0;
     GetWindowThreadProcessId(root, &pid);
     if (pid == GetCurrentProcessId()) return true;
-    if (windowClassName(root) == L"CokacRemote.NativePanel") return true;
+    if (windowClassName(root) == L"RCTailRemote.NativePanel") return true;
     if (pid != 0) {
         const auto& selfPath = currentProcessImagePath();
         if (!selfPath.empty()) {

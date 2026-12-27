@@ -105,7 +105,7 @@ int testServiceDirectoryTrust() {
 
     const std::wstring tempRoot = fs::tempDirectory();
     CHECK(!tempRoot.empty());
-    const std::wstring scratch = fs::join(tempRoot, L"CokacRemoteSvcTrust-" + fs::randomHexNonce(8));
+    const std::wstring scratch = fs::join(tempRoot, L"RCTailRemoteSvcTrust-" + fs::randomHexNonce(8));
     CHECK(CreateDirectoryW(scratch.c_str(), nullptr) != FALSE);
 
     const std::wstring writableDir = fs::join(scratch, L"user-writable");
@@ -147,7 +147,7 @@ int testServiceDirectoryTrust() {
 
         if (pfLen > 0 && pfLen < ARRAYSIZE(pfBuf)) {
             const std::wstring trustedDir =
-                fs::join(std::wstring(pfBuf, pfLen), L"CokacRemoteSvcTrust-" + fs::randomHexNonce(8));
+                fs::join(std::wstring(pfBuf, pfLen), L"RCTailRemoteSvcTrust-" + fs::randomHexNonce(8));
             CHECK(fs::ensureProtectedDirectory(trustedDir,
                                                L"O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)"));
             CHECK(fs::isTrustedServiceDirectory(trustedDir));
@@ -227,7 +227,7 @@ int main(int argc, char** argv) {
         CHECK(!updater::isTrustedUpdatePublisher(emptyId, evSelf));
         CHECK(!updater::isTrustedUpdatePublisher(emptyId, emptyId));
 
-        CHECK(updater::isExecutablePayloadPath(L"C:\\stage\\CokacRemote.exe"));
+        CHECK(updater::isExecutablePayloadPath(L"C:\\stage\\RCTailRemote.exe"));
         CHECK(updater::isExecutablePayloadPath(L"C:\\stage\\COKACREMOTE.COM"));
         CHECK(updater::isExecutablePayloadPath(L"C:\\stage\\sub\\helper.dll"));
         CHECK(!updater::isExecutablePayloadPath(L"C:\\stage\\Web\\index.html"));
@@ -289,13 +289,10 @@ int main(int argc, char** argv) {
 
     // 3. Firewall scope helpers
     {
+        CHECK(!isOwnedFirewallRuleName(L"RCTailRemote"));
         CHECK(isOwnedFirewallRuleName(L"RCTailRemote (UDP)"));
         CHECK(isOwnedFirewallRuleName(L"rctailremote (tcp)"));
         CHECK(!isOwnedFirewallRuleName(L"Block RCTailRemote"));
-        CHECK(isOwnedFirewallRuleName(L"CokacRemote"));
-        CHECK(isOwnedFirewallRuleName(L"CokacRemote (UDP)"));
-        CHECK(isOwnedFirewallRuleName(L"cokacremote (tcp)"));
-        CHECK(!isOwnedFirewallRuleName(L"Block CokacRemote"));
         CHECK(!isOwnedFirewallRuleName(L"Corporate Policy"));
         CHECK(!isOwnedFirewallRuleName(L""));
 
@@ -343,7 +340,7 @@ int main(int argc, char** argv) {
         CHECK(vddSddl.find(L"(A;OICI;0x1301bf;;;BU)") == std::wstring::npos);
         CHECK(fs::buildVddConfigDirSddl(L"S-1-5-32-545").find(L"0x1301bf") == std::wstring::npos);
 
-        const std::wstring stage = fs::createProtectedStagingDir(L"CokacRemoteTest", false);
+        const std::wstring stage = fs::createProtectedStagingDir(L"RCTailRemoteTest", false);
         CHECK(!stage.empty());
         CHECK(fs::isDirectory(stage));
         CHECK(!fs::hasReparsePointInTree(stage));
@@ -363,7 +360,7 @@ int main(int argc, char** argv) {
 
     // 5. Uninstaller deferred PowerShell cleanup isolation
     {
-        const std::wstring stage = fs::createProtectedStagingDir(L"CokacRemoteUninstallTest", false);
+        const std::wstring stage = fs::createProtectedStagingDir(L"RCTailRemoteUninstallTest", false);
         CHECK(!stage.empty());
 
         const std::wstring specialDirName =
@@ -371,7 +368,7 @@ int main(int argc, char** argv) {
         const std::wstring targetDir = fs::join(stage, specialDirName);
         CHECK(CreateDirectoryW(targetDir.c_str(), nullptr) != 0);
 
-        const std::wstring hostExe = fs::join(targetDir, L"CokacRemote.exe");
+        const std::wstring hostExe = fs::join(targetDir, L"RCTailRemote.exe");
         const std::wstring legacyExe = fs::join(targetDir, L"Uninstall.exe");
         const std::wstring markerFile = fs::join(stage, L"injected.txt");
         const char dummy[] = "x";

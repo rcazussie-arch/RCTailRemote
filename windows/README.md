@@ -12,7 +12,7 @@ Both devices need Tailscale on the same tailnet. Only the host needs RCTailRemot
 
 ## Install & Run
 
-From 1.4.14 the program (`RCTailRemote.exe`), the `rctailremote` command, the service, and the settings and log folders carry the RCTailRemote name. Setup moves the password, settings, logs and start-at-login choice over from an older version, and leaves that version running if the new one cannot be set up. The `cokacremote` command is gone, and a taskbar pin to the old program has to be pinned again. Packages with `-local-test` in their name are self-signed test builds.
+Versions up to 1.4.13 were installed as CokacRemote. Uninstall them before installing this one; settings are not carried over. Packages with `-local-test` in their name are self-signed test builds.
 
 - **Installer**: Run `RCTailRemote-<version>-windows-x64-setup.exe` (single-file self-extracting setup).
 - **Portable**: Extract `RCTailRemote-<version>-windows-x64.zip` and run `RCTailRemote.exe` in your signed-in Windows desktop session.

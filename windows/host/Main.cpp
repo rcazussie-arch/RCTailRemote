@@ -1,4 +1,3 @@
-#include "LegacyInstall.h"
 #include "AccessLog.h"
 #include "media/TimerResolution.h"
 #include "media/WgcTrayBridge.h"
@@ -54,7 +53,7 @@ std::mutex startupWarningMutex;
 std::wstring startupWarningText;
 
 bool isServiceHostRunning() {
-    HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, L"Global\\CokacRemote.Host");
+    HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, L"Global\\RCTailRemote.Host");
     if (m) {
         CloseHandle(m);
         return true;
@@ -88,7 +87,7 @@ void showServiceLog(HWND owner, bool ko) {
     const auto instance = GetModuleHandleW(nullptr);
     WNDCLASSW wc{};
     wc.hInstance = instance;
-    wc.lpszClassName = L"CokacRemoteServiceLog";
+    wc.lpszClassName = L"RCTailRemoteServiceLog";
     wc.lpfnWndProc = [](HWND w, UINT msg, WPARAM wp, LPARAM lp) -> LRESULT {
         if (msg == WM_SIZE) {
             MoveWindow(GetDlgItem(w, 1), 0, 0, LOWORD(lp), HIWORD(lp), TRUE);
@@ -112,7 +111,7 @@ void showServiceLog(HWND owner, bool ko) {
 }
 
 void closeExistingTrayAndWait(DWORD timeoutMs) {
-    HWND existing = FindWindowW(L"CokacRemoteHost", nullptr);
+    HWND existing = FindWindowW(L"RCTailRemoteHost", nullptr);
     if (!existing) return;
     DWORD pid = 0;
     GetWindowThreadProcessId(existing, &pid);
@@ -128,14 +127,14 @@ void closeExistingTrayAndWait(DWORD timeoutMs) {
 }
 
 HANDLE acquireTrayMutexWithHandoff(bool serviceMode, bool managedService, bool openPanelOnExisting) {
-    HANDLE traySingle = CreateMutexW(nullptr, FALSE, L"Local\\CokacRemote.Tray");
+    HANDLE traySingle = CreateMutexW(nullptr, FALSE, L"Local\\RCTailRemote.Tray");
     if (!traySingle) return nullptr;
     if (GetLastError() != ERROR_ALREADY_EXISTS) return traySingle;
 
-    // Wait for an existing Local\CokacRemote.Tray mutex to clear during mode transitions.
+    // Wait for an existing Local\RCTailRemote.Tray mutex to clear during mode transitions.
     bool shouldReplace = !serviceMode;
     if (serviceMode) {
-        if (HANDLE oldHost = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\CokacRemote.Host")) {
+        if (HANDLE oldHost = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\RCTailRemote.Host")) {
             CloseHandle(oldHost);
             shouldReplace = true;
         }
@@ -166,7 +165,7 @@ HANDLE acquireTrayMutexWithHandoff(bool serviceMode, bool managedService, bool o
     closeExistingTrayAndWait(5000);
     const ULONGLONG deadline = GetTickCount64() + 5000;
     while (GetTickCount64() < deadline) {
-        traySingle = CreateMutexW(nullptr, FALSE, L"Local\\CokacRemote.Tray");
+        traySingle = CreateMutexW(nullptr, FALSE, L"Local\\RCTailRemote.Tray");
         if (!traySingle) return nullptr;
         if (GetLastError() != ERROR_ALREADY_EXISTS) return traySingle;
         CloseHandle(traySingle);
@@ -321,11 +320,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int show) {
                 LocalFree(wargv);
                 return installer::runInstaller(instance, show);
             }
-            const std::wstring_view mode = wargc >= 2 ? wargv[1] : L"";
-            if (mode.empty() || mode == L"--tray" || mode == L"--panel" || mode == L"--viewer" ||
-                !mode.starts_with(L"--")) {
-                tv::legacy::adoptUserData(tv::executableDirectory());
-            }
             if (wargc >= 2 && std::wstring_view(wargv[1]) == L"--panel") {
                 LocalFree(wargv);
                 return tv::runPanel(instance, args ? args : L"", show);
@@ -366,10 +360,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int show) {
     if (arg == L"--server-off") return tv::runServerSwitchHelper(false);
     if (arg == L"--host") {
         tv::allowHighTimerResolution();
-        HANDLE single = CreateMutexW(nullptr, FALSE, L"Global\\CokacRemote.Host");
+        HANDLE single = CreateMutexW(nullptr, FALSE, L"Global\\RCTailRemote.Host");
         if (!single) return 1;
         if (GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(single); return 0; }
-        HANDLE stopEvt = OpenEventW(SYNCHRONIZE, FALSE, L"Global\\CokacRemote.ServiceStop");
+        HANDLE stopEvt = OpenEventW(SYNCHRONIZE, FALSE, L"Global\\RCTailRemote.ServiceStop");
         std::thread watcher([stopEvt] {
             if (!stopEvt) return;
             WaitForSingleObject(stopEvt, INFINITE);
@@ -394,7 +388,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int show) {
     const bool serviceMode = managedService || isServiceHostRunning();
     HANDLE hostSingle = nullptr;
     if (!serviceMode) {
-        hostSingle = CreateMutexW(nullptr, FALSE, L"Local\\CokacRemote.Host");
+        hostSingle = CreateMutexW(nullptr, FALSE, L"Local\\RCTailRemote.Host");
         if (!hostSingle) return 1;
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
             if (arg != L"--tray") panel();
@@ -411,7 +405,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int show) {
 
     taskbarCreatedMsg = RegisterWindowMessageW(L"TaskbarCreated");
     WNDCLASSW wc{};
-    wc.lpfnWndProc = messages; wc.hInstance = instance; wc.lpszClassName = L"CokacRemoteHost";
+    wc.lpfnWndProc = messages; wc.hInstance = instance; wc.lpszClassName = L"RCTailRemoteHost";
     RegisterClassW(&wc);
     HWND window = CreateWindowW(wc.lpszClassName, L"RCTailRemote", 0, 0,0,0,0,nullptr,nullptr,instance,nullptr);
     if (!window) {

@@ -147,7 +147,7 @@ void testServiceRules() {
     CHECK(serviceSwitchedOff(kSvcStopped, kSvcDemandStart));
     CHECK(serviceSwitchedOff(kSvcStopPending, kSvcDemandStart));
     CHECK(!serviceSwitchedOff(kSvcRunning, kSvcDemandStart));
-    CHECK(!serviceSwitchedOff(kSvcStopped, kSvcAutoStart)); // `cokacremote stop`, or a crash
+    CHECK(!serviceSwitchedOff(kSvcStopped, kSvcAutoStart)); // `rctailremote stop`, or a crash
     CHECK(!serviceSwitchedOff(kSvcStopped, 0xFFFFFFFFu));   // unreadable configuration
 }
 

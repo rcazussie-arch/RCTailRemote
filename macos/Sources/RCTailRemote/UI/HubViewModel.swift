@@ -686,7 +686,7 @@ final class HubViewModel {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 4.0, execute: work)
                 case .failure(let error):
                     let raw = error.localizedDescription
-                    let key = (raw.contains("no online RCTailRemote peer") || raw.contains("no online CokacRemote peer") || raw.contains("Not on "))
+                    let key = (raw.contains("no online RCTailRemote peer") || raw.contains("Not on "))
                         ? "devices.wakeNoRelay"
                         : "devices.wakeFailed"
                     let msg = AppLanguage.shared.t(key)

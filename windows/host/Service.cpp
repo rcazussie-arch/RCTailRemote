@@ -1,5 +1,4 @@
 #include "Service.h"
-#include "LegacyInstall.h"
 #include "ServerControl.h"
 #include "SetupError.h"
 #include "media/DesktopSync.h"
@@ -25,8 +24,8 @@ constexpr wchar_t kServiceDisplay[] = L"RCTailRemote Remote Unlock Service";
 constexpr wchar_t kServiceDesc[] = L"Allows RCTailRemote to stream and unlock the Windows lock screen and UAC prompts.";
 constexpr wchar_t kServiceDeps[] = L"Tcpip\0";
 static_assert(sizeof(kServiceDeps) == 7 * sizeof(wchar_t));
-constexpr wchar_t kStopEventName[] = L"Global\\CokacRemote.ServiceStop";
-constexpr wchar_t kSasEventName[] = L"Global\\CokacRemote.SendSAS";
+constexpr wchar_t kStopEventName[] = L"Global\\RCTailRemote.ServiceStop";
+constexpr wchar_t kSasEventName[] = L"Global\\RCTailRemote.SendSAS";
 constexpr wchar_t kServiceDiagKey[] = L"SOFTWARE\\RCTailRemote\\ServiceDiag";
 
 struct ScHandle {
@@ -286,7 +285,7 @@ VOID WINAPI serviceMain(DWORD, LPWSTR*) {
 }
 
 void stopUserHost() {
-    if (HWND existing = FindWindowW(L"CokacRemoteHost", nullptr)) {
+    if (HWND existing = FindWindowW(L"RCTailRemoteHost", nullptr)) {
         PostMessageW(existing, WM_CLOSE, 0, 0);
         for (int i = 0; i < 30 && IsWindow(existing); ++i) Sleep(100);
     }
@@ -476,10 +475,7 @@ int installService() {
         return static_cast<int>(packSetupError(SetupStage::ServiceConfig, ERROR_ACCESS_DENIED));
     }
     // An install or update must not turn a switched-off server back on.
-    const auto before = legacyServiceStatus();
-    const bool keepOff = serviceInstalled()  ? serviceIsSwitchedOff()
-                       : before.installed    ? before.switchedOff
-                                             : userServerSwitchedOff();
+    const bool keepOff = serviceInstalled() ? serviceIsSwitchedOff() : userServerSwitchedOff();
     stopUserHost();
     ensureFirewallRules(exePath);
     std::wstring binPath = L"\"" + exePath + L"\" --service";
@@ -548,10 +544,10 @@ int installService() {
     return static_cast<int>(runInstallServiceFlow(ops, keepOff));
 }
 
-int uninstallServiceNamed(const wchar_t* name) {
+int uninstallService() {
     ScHandle scm{OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT)};
     if (!scm) return static_cast<int>(packSetupError(SetupStage::ServiceOpenScm, GetLastError()));
-    ScHandle svc{OpenServiceW(scm, name, SERVICE_STOP | SERVICE_QUERY_STATUS | DELETE)};
+    ScHandle svc{OpenServiceW(scm, kServiceName, SERVICE_STOP | SERVICE_QUERY_STATUS | DELETE)};
     if (!svc) {
         const DWORD err = GetLastError();
         return err == ERROR_SERVICE_DOES_NOT_EXIST
@@ -576,35 +572,6 @@ int uninstallServiceNamed(const wchar_t* name) {
         }
     }
     return 0;
-}
-
-int uninstallCurrentService() { return uninstallServiceNamed(kServiceName); }
-
-int uninstallService() {
-    const int rc = uninstallCurrentService();
-    return rc ? rc : uninstallServiceNamed(legacy::kName);
-}
-
-LegacyServiceStatus legacyServiceStatus() {
-    LegacyServiceStatus out;
-    ScHandle scm{OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT)};
-    if (!scm) return out;
-    ScHandle svc{OpenServiceW(scm, legacy::kName, SERVICE_QUERY_STATUS | SERVICE_QUERY_CONFIG)};
-    SERVICE_STATUS_PROCESS ssp{};
-    if (!svc || !queryServiceStatus(svc, ssp)) return out;
-    out.installed = true;
-    out.running = ssp.dwCurrentState != SERVICE_STOPPED && ssp.dwCurrentState != SERVICE_STOP_PENDING;
-    out.switchedOff = isServiceSwitchedOff(svc);
-    return out;
-}
-
-int uninstallLegacyService() { return uninstallServiceNamed(legacy::kName); }
-
-bool startLegacyService() {
-    ScHandle scm{OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT)};
-    if (!scm) return false;
-    ScHandle svc{OpenServiceW(scm, legacy::kName, SERVICE_START)};
-    return svc && (StartServiceW(svc, 0, nullptr) || GetLastError() == ERROR_SERVICE_ALREADY_RUNNING);
 }
 
 int startService() {
@@ -692,7 +659,7 @@ ServiceStartResult ensureServiceRunning(bool allowElevation, const std::atomic_b
         return {ServiceStartStatus::SwitchedOff, ""};
     }
 
-    WinHandle startGuard{CreateMutexW(nullptr, FALSE, L"Local\\CokacRemote.ServiceStart")};
+    WinHandle startGuard{CreateMutexW(nullptr, FALSE, L"Local\\RCTailRemote.ServiceStart")};
     ScopedMutexLock startLock;
     if (startGuard && !startLock.acquire(startGuard, 25000, cancel)) {
         if (isCancelled(cancel)) return {ServiceStartStatus::Cancelled, ""};

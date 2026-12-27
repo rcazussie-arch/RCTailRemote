@@ -1,5 +1,4 @@
 #include "Firewall.h"
-#include "LegacyInstall.h"
 #include "DirectNetwork.h"
 #include "WinFs.h"
 #include <windows.h>
@@ -17,15 +16,8 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-constexpr const wchar_t* kLegacyRuleNames[] = {L"CokacRemote", L"CokacRemote (UDP)", L"CokacRemote (TCP)"};
 constexpr wchar_t kUdpRuleName[] = L"RCTailRemote (UDP)";
 constexpr wchar_t kTcpRuleName[] = L"RCTailRemote (TCP)";
-
-bool isLegacyRuleName(const wchar_t* name) {
-    for (const auto* old : kLegacyRuleNames)
-        if (_wcsicmp(name, old) == 0) return true;
-    return false;
-}
 constexpr long kAllProfiles =
     NET_FW_PROFILE2_DOMAIN | NET_FW_PROFILE2_PRIVATE | NET_FW_PROFILE2_PUBLIC;
 
@@ -217,8 +209,7 @@ bool addAllowRule(INetFwRules* rules,
 bool isOwnedFirewallRuleName(std::wstring_view name) {
     if (name.empty()) return false;
     const std::wstring s(name);
-    return isLegacyRuleName(s.c_str()) ||
-           _wcsicmp(s.c_str(), kUdpRuleName) == 0 ||
+    return _wcsicmp(s.c_str(), kUdpRuleName) == 0 ||
            _wcsicmp(s.c_str(), kTcpRuleName) == 0;
 }
 
@@ -259,7 +250,6 @@ bool ensureFirewallRules(const std::wstring& programPath, std::optional<uint16_t
     int udpTotal = 0;
     int tcpMatches = 0;
     int tcpTotal = 0;
-    bool hasLegacy = false;
 
     ComPtr<IUnknown> unk;
     if (SUCCEEDED(rules->get__NewEnum(&unk)) && unk) {
@@ -274,9 +264,7 @@ bool ensureFirewallRules(const std::wstring& programPath, std::optional<uint16_t
                     if (SUCCEEDED(var.pdispVal->QueryInterface(IID_PPV_ARGS(&rule))) && rule) {
                         Bstr name;
                         if (SUCCEEDED(rule->get_Name(name.put())) && name && *name) {
-                            if (isLegacyRuleName(name)) {
-                                hasLegacy = true;
-                            } else if (_wcsicmp(name, kUdpRuleName) == 0) {
+                            if (_wcsicmp(name, kUdpRuleName) == 0) {
                                 ++udpTotal;
                                 if (ruleMatches(rule.Get(), target, NET_FW_IP_PROTOCOL_UDP, L"*")) ++udpMatches;
                             } else if (_wcsicmp(name, kTcpRuleName) == 0) {
@@ -293,11 +281,6 @@ bool ensureFirewallRules(const std::wstring& programPath, std::optional<uint16_t
             }
             VariantClear(&var);
         }
-    }
-
-    // An older version that is still installed needs its rules if an update goes back to it.
-    if (hasLegacy && !legacy::installed()) {
-        for (const auto* old : kLegacyRuleNames) removeRulesByName(rules.Get(), old);
     }
 
     bool ok = true;
@@ -339,7 +322,6 @@ bool removeFirewallRules() {
     if (!com.ok) return false;
     auto rules = openFirewallRules();
     if (!rules) return false;
-    for (const auto* old : kLegacyRuleNames) removeRulesByName(rules.Get(), old);
     removeRulesByName(rules.Get(), kUdpRuleName);
     removeRulesByName(rules.Get(), kTcpRuleName);
     return true;

@@ -32,7 +32,7 @@ static void testAllLocalesAndKeys() {
             CHECK(help.find(route) != std::wstring::npos);
         for (const auto* term : {L"RCTailRemote", L"Tailscale", L"HTTPS"})
             CHECK(help.find(term) != std::wstring::npos);
-        CHECK(help.find(L"CokacRemote") == std::wstring::npos);
+        CHECK(help.find(L"RCTailRemote") == std::wstring::npos);
         for (const auto key : {Key::SectionShareThisPc, Key::SectionMyDevices})
             CHECK(tr(lang, key).find(L" · ") != std::wstring::npos);
         CHECK(tr(lang, Key::InstConnectionGuide).find(L"Mac") != std::wstring::npos);

@@ -146,7 +146,7 @@ void waitForTargetDirProcesses(const std::wstring& targetDir, DWORD timeoutMs) {
                 do {
                     if (pe.th32ProcessID == selfPid) continue;
                     if (_wcsicmp(pe.szExeFile, L"RCTailRemote.exe") != 0 &&
-                        _wcsicmp(pe.szExeFile, L"CokacRemote.Panel.exe") != 0)
+                        _wcsicmp(pe.szExeFile, L"RCTailRemote.Panel.exe") != 0)
                         continue;
                     HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
                     if (!proc) continue;
@@ -608,11 +608,11 @@ int runApplyUpdate(const std::vector<std::wstring>& args) {
         return 1;
     }
 
-    // Ask running CokacRemoteHost tray window to close gracefully
-    if (HWND hostWnd = FindWindowW(L"CokacRemoteHost", nullptr)) {
+    // Ask running RCTailRemoteHost tray window to close gracefully
+    if (HWND hostWnd = FindWindowW(L"RCTailRemoteHost", nullptr)) {
         PostMessageW(hostWnd, WM_CLOSE, 0, 0);
     }
-    if (HWND panelWnd = FindWindowW(L"CokacRemote.NativePanel", nullptr)) {
+    if (HWND panelWnd = FindWindowW(L"RCTailRemote.NativePanel", nullptr)) {
         PostMessageW(panelWnd, WM_CLOSE, 0, 0);
     }
     for (HWND viewer = nullptr; (viewer = FindWindowExW(nullptr, viewer, L"RCTailRemote.Viewer", nullptr));) {

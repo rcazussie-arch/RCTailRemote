@@ -634,11 +634,11 @@ function Start-IsolatedPanel {
     $proc = [System.Diagnostics.Process]::Start($psi)
     if (-not $proc) { throw "Failed to launch $ExePath --panel" }
     try {
-        $hwnd = Wait-Until -Label 'CokacRemote.NativePanel window' -TimeoutMs 5000 -Condition {
+        $hwnd = Wait-Until -Label 'RCTailRemote.NativePanel window' -TimeoutMs 5000 -Condition {
             if ($proc.HasExited) {
                 throw "RCTailRemote.exe exited prematurely during startup (exit code 0x$($proc.ExitCode.ToString('X8')))"
             }
-            $h = [WinGuiHarness]::FindWindowForPid($proc.Id, 'CokacRemote.NativePanel')
+            $h = [WinGuiHarness]::FindWindowForPid($proc.Id, 'RCTailRemote.NativePanel')
             if ($h -ne [IntPtr]::Zero -and [WinGuiHarness]::IsWindowVisible($h)) { return $h }
             return $null
         }
@@ -693,11 +693,11 @@ try {
         throw "Expected 0 child HWNDs in single-surface D2D panel, got $childCount"
     }
     if (-not [WinGuiHarness]::IsPerMonitorV2($hwnd)) {
-        throw "Expected PerMonitorV2 DPI awareness on CokacRemote.NativePanel"
+        throw "Expected PerMonitorV2 DPI awareness on RCTailRemote.NativePanel"
     }
     $rootAid = $uia.GetRootAutomationId($hwnd)
-    if ($rootAid -ne 'CokacRemotePanel') {
-        throw "Expected UIA root AutomationId 'CokacRemotePanel', got '$rootAid'"
+    if ($rootAid -ne 'RCTailRemotePanel') {
+        throw "Expected UIA root AutomationId 'RCTailRemotePanel', got '$rootAid'"
     }
 
     $snap = Wait-Until -Label 'UIA controls ready' -TimeoutMs 5000 -Condition {
@@ -787,15 +787,15 @@ try {
     $openClosePopover = {
         param([int]$TargetPid, [IntPtr]$PanelHwnd)
         [void]$uia.Invoke($PanelHwnd, 'DirPortPill')
-        $pop = Wait-Until -Label 'CokacRemote.PortPopover open' -TimeoutMs 2500 -Condition {
-            $p = [WinGuiHarness]::FindWindowForPid($TargetPid, 'CokacRemote.PortPopover')
+        $pop = Wait-Until -Label 'RCTailRemote.PortPopover open' -TimeoutMs 2500 -Condition {
+            $p = [WinGuiHarness]::FindWindowForPid($TargetPid, 'RCTailRemote.PortPopover')
             if ($p -ne [IntPtr]::Zero -and [WinGuiHarness]::IsWindowVisible($p)) { return $p }
             return $null
         }
         [void][WinGuiHarness]::PingWindow($pop, 2000)
         [void][WinGuiHarness]::PostMessageW($pop, [WinGuiHarness]::WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero)
-        Wait-Until -Label 'CokacRemote.PortPopover close' -TimeoutMs 2500 -Condition {
-            return [WinGuiHarness]::FindWindowForPid($TargetPid, 'CokacRemote.PortPopover') -eq [IntPtr]::Zero
+        Wait-Until -Label 'RCTailRemote.PortPopover close' -TimeoutMs 2500 -Condition {
+            return [WinGuiHarness]::FindWindowForPid($TargetPid, 'RCTailRemote.PortPopover') -eq [IntPtr]::Zero
         } | Out-Null
     }
 
@@ -906,7 +906,7 @@ try {
                 $s = $uia.Snapshot($hwnd)
                 if ($s.ContainsKey('DirPortPill') -and $s['DirPortPill'].Enabled) {
                     [void]$uia.Invoke($hwnd, 'DirPortPill')
-                    $pop = [WinGuiHarness]::FindWindowForPid($proc.Id, 'CokacRemote.PortPopover')
+                    $pop = [WinGuiHarness]::FindWindowForPid($proc.Id, 'RCTailRemote.PortPopover')
                     if ($pop -ne [IntPtr]::Zero) {
                         [void][WinGuiHarness]::PostMessageW($pop, [WinGuiHarness]::WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero)
                     }
@@ -958,7 +958,7 @@ try {
             $reopenCount++
         }
         if (($i % 25) -eq 0) {
-            $pop = [WinGuiHarness]::FindWindowForPid($activeSession.Proc.Id, 'CokacRemote.PortPopover')
+            $pop = [WinGuiHarness]::FindWindowForPid($activeSession.Proc.Id, 'RCTailRemote.PortPopover')
             if ($pop -ne [IntPtr]::Zero) {
                 [void][WinGuiHarness]::PostMessageW($pop, [WinGuiHarness]::WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero)
             }
@@ -968,7 +968,7 @@ try {
         }
     }
 
-    $pop = [WinGuiHarness]::FindWindowForPid($activeSession.Proc.Id, 'CokacRemote.PortPopover')
+    $pop = [WinGuiHarness]::FindWindowForPid($activeSession.Proc.Id, 'RCTailRemote.PortPopover')
     if ($pop -ne [IntPtr]::Zero) {
         [void][WinGuiHarness]::PostMessageW($pop, [WinGuiHarness]::WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero)
     }

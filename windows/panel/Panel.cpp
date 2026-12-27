@@ -452,8 +452,8 @@ int runPanel(HINSTANCE instance, std::wstring_view argStr, int show) {
         startupShowVddGuide = true;
 
     std::wstring mutexName = panel::isIsolated()
-        ? (L"Local\\CokacRemote.NativePanel." + std::to_wstring(panel::apiPort()))
-        : L"Local\\CokacRemote.NativePanel";
+        ? (L"Local\\RCTailRemote.NativePanel." + std::to_wstring(panel::apiPort()))
+        : L"Local\\RCTailRemote.NativePanel";
     HANDLE mutex = CreateMutexW(nullptr, FALSE, mutexName.c_str());
     if (!mutex)
         return 1;

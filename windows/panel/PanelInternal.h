@@ -41,10 +41,10 @@ struct QrCode {
 using namespace panel;
 using Microsoft::WRL::ComPtr;
 
-constexpr wchar_t mainClass[] = L"CokacRemote.NativePanel";
-constexpr wchar_t portClass[] = L"CokacRemote.PortPopover";
-constexpr wchar_t vddClass[] = L"CokacRemote.VddDialog";
-constexpr wchar_t passwordClass[] = L"CokacRemote.PasswordPopover";
+constexpr wchar_t mainClass[] = L"RCTailRemote.NativePanel";
+constexpr wchar_t portClass[] = L"RCTailRemote.PortPopover";
+constexpr wchar_t vddClass[] = L"RCTailRemote.VddDialog";
+constexpr wchar_t passwordClass[] = L"RCTailRemote.PasswordPopover";
 
 
 constexpr UINT fetched = WM_APP + 1, discovered = WM_APP + 2, serviceDone = WM_APP + 3, directDone = WM_APP + 4,

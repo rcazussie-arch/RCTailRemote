@@ -1,6 +1,5 @@
 #include "ServerControl.h"
 #include "I18n.h"
-#include "LegacyInstall.h"
 #include "Service.h"
 #include "Tailnet.h"
 #include "WinFs.h"
@@ -112,7 +111,7 @@ bool launchTray() {
 }
 
 bool userTrayRunning() {
-    HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\CokacRemote.Host");
+    HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\RCTailRemote.Host");
     if (!m) return false;
     CloseHandle(m);
     return true;
@@ -121,17 +120,12 @@ bool userTrayRunning() {
 
 bool userServerSwitchedOff() {
     DWORD value = 0, size = sizeof(value);
-    for (const wchar_t* key : {kUserKey, legacy::kAppKey}) {
-        if (RegGetValueW(HKEY_CURRENT_USER, key, kUserOffValue, RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS)
-            return value != 0;
-        size = sizeof(value);
-    }
-    return false;
+    return RegGetValueW(HKEY_CURRENT_USER, kUserKey, kUserOffValue, RRF_RT_REG_DWORD, nullptr, &value, &size) ==
+               ERROR_SUCCESS && value != 0;
 }
 
 bool setUserServerSwitchedOff(bool off) {
     if (!off) {
-        RegDeleteKeyValueW(HKEY_CURRENT_USER, legacy::kAppKey, kUserOffValue);
         const LSTATUS st = RegDeleteKeyValueW(HKEY_CURRENT_USER, kUserKey, kUserOffValue);
         return st == ERROR_SUCCESS || st == ERROR_FILE_NOT_FOUND || st == ERROR_PATH_NOT_FOUND;
     }
@@ -171,7 +165,7 @@ ServerSwitchResult switchServer(bool on, HWND owner) {
         return result;
     }
     if (!setUserServerSwitchedOff(!on)) return ServerSwitchResult::Failed;
-    if (HWND tray = FindWindowW(L"CokacRemoteHost", nullptr))
+    if (HWND tray = FindWindowW(L"RCTailRemoteHost", nullptr))
         return PostMessageW(tray, kTrayServerSwitchMsg, 0, 0) ? ServerSwitchResult::Done : ServerSwitchResult::Failed;
     if (!on) return ServerSwitchResult::Done;
     return launchTray() ? ServerSwitchResult::Done : ServerSwitchResult::Failed;

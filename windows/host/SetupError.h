@@ -17,7 +17,6 @@ enum class SetupStage : uint8_t {
     ServiceLaunch = 9,
     ServiceRemove = 10,
     Uninstall = 11,
-    MoveSettings = 12,
 };
 
 constexpr uint32_t kSetupErrorMagic = 0x2C000000u;
@@ -60,8 +59,6 @@ inline std::wstring formatSetupError(uint32_t code, bool uninstall = false) {
         return L"Could not set up the install folder.";
     case SetupStage::CopyFiles:
         return L"Could not copy all files. Close RCTailRemote and try again.";
-    case SetupStage::MoveSettings:
-        return L"Could not move the existing settings. The previous version was left in place.";
     case SetupStage::ServiceOpenScm:
     case SetupStage::ServiceConfig:
     case SetupStage::ServiceLaunch:

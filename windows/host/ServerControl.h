@@ -9,7 +9,7 @@ namespace tv {
 // Local-only control of the server. Never expose any of this over the HTTP API:
 // a remote viewer must not be able to switch the server through a request.
 
-// Posted to the tray window (class CokacRemoteHost) after the per-user flag changed.
+// Posted to the tray window (class RCTailRemoteHost) after the per-user flag changed.
 constexpr UINT kTrayServerSwitchMsg = WM_APP + 3;
 
 constexpr i18n::Key serverStateKey(ServerState s) noexcept {

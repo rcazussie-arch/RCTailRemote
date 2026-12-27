@@ -248,9 +248,9 @@ jobs:
           if (!(Get-ChildItem $out -Filter '*-setup.exe')) { throw 'Installer was not created' }
           Write-Host "Source link OK: $expected"
 
-      - name: Update an installed 1.4.13 and check that everything moves over
+      - name: Install, reinstall and uninstall
         shell: pwsh
-        run: python tests/windows/upgrade_smoke.py (Get-ChildItem (Join-Path $env:RUNNER_TEMP 'package') -Filter '*-setup.exe').FullName (Join-Path $env:RUNNER_TEMP 'upgrade')
+        run: python tests/windows/install_smoke.py (Get-ChildItem (Join-Path $env:RUNNER_TEMP 'package') -Filter '*-setup.exe').FullName
 
       # Manual runs in a private repository only: these files carry a test signature and are not for release.
       - name: Keep the local test build for a manual check

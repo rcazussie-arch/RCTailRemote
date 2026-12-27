@@ -14,7 +14,7 @@ Requires Xcode Command Line Tools (Swift 5.10+) on Apple Silicon (macOS 13.0+):
 open ~/Applications/RCTailRemote.app
 ```
 
-The Mac app displays RCTailRemote. The installer uses `~/Applications/RCTailRemote.app`, the bundle ID `io.github.rcazussie-arch.rctailremote` and the CLI name `rctailremote`. The first start of an installed app moves settings over from `CokacRemote.app` (up to 1.4.13) and puts that app in the Trash. The CLI link goes in `/opt/homebrew/bin` when writable or `~/.local/bin` otherwise.
+The Mac app displays RCTailRemote. The installer uses `~/Applications/RCTailRemote.app`, the bundle ID `io.github.rcazussie-arch.rctailremote` and the CLI name `rctailremote`. The CLI link goes in `/opt/homebrew/bin` when writable or `~/.local/bin` otherwise.
 
 Settings are persisted in `~/Library/Application Support/RCTailRemote/settings.json`.
 

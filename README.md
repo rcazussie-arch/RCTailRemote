@@ -4,7 +4,7 @@ A peer-to-peer remote desktop host for **macOS** and **Windows (x64)**. You open
 
 **Original project: [TailRemote](https://github.com/LewisOrton/tailremote)** by Lewis Orton and the TailRemote contributors. RCTailRemote builds on the [CokacRemote fork](https://github.com/kstost/cokactail) of TailRemote v2.3.1. This independent fork retains the original AGPL-3.0 license, copyright notices and commit history. See [NOTICE.md](NOTICE.md) for attribution and [CHANGELOG.md](CHANGELOG.md) for earlier releases.
 
-From 1.4.14 the program, command, service and folders are named RCTailRemote on Windows and Mac. Updating moves the password and settings over from the CokacRemote names. The Mac app also has a new identifier, so macOS asks for Screen Recording and Accessibility once more.
+From 1.4.14 the program, command, service and folders are named RCTailRemote on Windows and Mac. Versions up to 1.4.13 were installed as CokacRemote: uninstall them first, then install this one and set the password again. Settings are not carried over.
 
 ## Which computer needs the app?
 
