@@ -109,9 +109,12 @@ def seed(name, marker):
     return data
 
 
-def old_names_left():
+def old_names_left(folders=True):
     left = [str(p) for p in (PROGRAM_DATA / "CokacRemote", LOCAL / "CokacRemote", APP / "CokacRemote.exe",
                              APP / "cokacremote.com") if p.exists()]
+    if not folders:  # logs of both versions: the older ones stay where they are
+        left = [p for p in left if p.endswith((".exe", ".com"))]
+        left += [str(p) for p in (PROGRAM_DATA / "CokacRemote" / "settings.json",) if p.exists()]
     left += ["service"] if service("CokacRemote") else []
     left += [k for r, k in ((HKLM, r"Software\CokacRemote"), (HKCU, r"Software\CokacRemote"),
                             (HKLM, UNINSTALL + r"\CokacRemote")) if has_key(r, k)]
@@ -124,7 +127,17 @@ def remove(name):
     exe = APP / f"{name}.exe"
     subprocess.run([str(exe), "--setup", "--uninstall", "/VERYSILENT"], stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL, timeout=120)
-    wait(lambda: not exe.exists())
+    if not wait(lambda: not APP.exists()):
+        print("     left in the folder:", [p.name for p in APP.iterdir()], flush=True)
+        script = ("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'RCTailRemote|TR_UNINSTALL' } |"
+                  " ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)\" }")
+        print(subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True).stdout)
+        try:
+            exe.unlink()
+            print("     the program could be deleted now", flush=True)
+        except OSError as error:
+            print("    ", error, flush=True)
+    expect(not APP.exists(), "nothing is left in the program folder")
 
 
 def main():
@@ -144,6 +157,7 @@ def main():
     logs = PROGRAM_DATA / "CokacRemote" / "Logs"
     logs.mkdir(exist_ok=True)
     (logs / "access.log.old").write_text("kept", "utf-8")
+    subprocess.run(["cmd", "/c", "rmdir", "/s", "/q", str(LOCAL / "RCTailRemote")], capture_output=True)
     (LOCAL / "CokacRemote" / "WebView2" / "host").mkdir(parents=True, exist_ok=True)
     (LOCAL / "CokacRemote" / "WebView2" / "host" / "kept").write_text("kept", "utf-8")
     put(r"Software\CokacRemote", "ViewerClipboardOff", winreg.REG_DWORD, 1)
@@ -210,7 +224,7 @@ def main():
     expect(value(HKCU, r"Software\RCTailRemote", "ServerSwitchedOff") == 1, "the server stays off")
     after = settings("RCTailRemote") or {}
     expect({k: after.get(k) for k in before} == before, "every setting came over")
-    left = old_names_left()
+    left = old_names_left(folders=False)
     expect(not left, f"nothing keeps the old name {left}")
     remove("RCTailRemote")
 
