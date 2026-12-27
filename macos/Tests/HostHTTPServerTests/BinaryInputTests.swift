@@ -750,7 +750,7 @@ final class BinaryInputTests: XCTestCase {
             let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2,
                                               wheel1: 12, wheel2: 0, wheel3: 0))
             event.flags = flags
-            PlatformInput.markScreenZoom(event, zoomModifiers: zoom)
+            PlatformInputSession.markScreenZoom(event, zoomModifiers: zoom)
             XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1), 12)
             XCTAssertEqual(event.flags.intersection(flags), flags)
             return event.getIntegerValueField(Self.eventType)
@@ -769,12 +769,12 @@ final class BinaryInputTests: XCTestCase {
         let name = "ScreenZoomTests-\(UUID().uuidString)"
         let settings = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { settings.removePersistentDomain(forName: name) }
-        XCTAssertNil(PlatformInput.screenZoomModifiers(settings))
+        XCTAssertNil(PlatformInputSession.screenZoomModifiers(settings))
         settings.set(true, forKey: "closeViewScrollWheelToggle")
-        XCTAssertEqual(PlatformInput.screenZoomModifiers(settings), .maskControl)
+        XCTAssertEqual(PlatformInputSession.screenZoomModifiers(settings), .maskControl)
         settings.set(Int(CGEventFlags.maskAlternate.rawValue), forKey: "closeViewScrollWheelModifiersInt")
-        XCTAssertEqual(PlatformInput.screenZoomModifiers(settings), .maskAlternate)
+        XCTAssertEqual(PlatformInputSession.screenZoomModifiers(settings), .maskAlternate)
         settings.set(false, forKey: "closeViewScrollWheelToggle")
-        XCTAssertNil(PlatformInput.screenZoomModifiers(settings))
+        XCTAssertNil(PlatformInputSession.screenZoomModifiers(settings))
     }
 }
