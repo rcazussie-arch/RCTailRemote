@@ -224,6 +224,18 @@ jobs:
         shell: pwsh
         run: python tests/windows/test_http_contract.py --host .\.build\build-x64\Release\cokacremote-http-test.exe
 
+      - name: Open the viewer window and check picture and keys
+        shell: pwsh
+        run: python tests/windows/viewer_smoke.py .\.build\build-x64\Release\CokacRemote.exe (Join-Path $env:RUNNER_TEMP 'viewer')
+
+      - name: Keep the viewer pictures
+        if: always() && github.event.repository.private
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: viewer-smoke-${{ github.sha }}
+          path: ${{ runner.temp }}/viewer
+          retention-days: 7
+
       - name: Package a local test build and check its source link
         shell: pwsh
         run: |

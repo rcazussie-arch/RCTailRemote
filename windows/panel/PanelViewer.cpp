@@ -16,6 +16,8 @@ namespace {
 constexpr wchar_t kViewerClass[] = L"RCTailRemote.Viewer";
 constexpr UINT kStartFailed = WM_APP + 1;
 constexpr UINT kReleaseKeyboard = WM_APP + 2;
+constexpr UINT_PTR kStartTimer = 1;
+constexpr UINT kStartTimeoutMs = 20000;
 // System menu commands: multiples of 16 below 0xF000.
 constexpr UINT kMenuCapture = 0x1010, kMenuReload = 0x1020, kMenuBrowser = 0x1030;
 
@@ -86,6 +88,33 @@ std::wstring takeString(PWSTR raw) {
     return s;
 }
 
+std::wstring dataFolder() {
+    PWSTR local = nullptr;
+    const HRESULT hr = SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local);
+    std::wstring dir = SUCCEEDED(hr) && local ? tv::fs::join(local, L"CokacRemote") : L"";
+    CoTaskMemFree(local);
+    return dir;
+}
+
+// Steps and error codes of the last start only: no addresses, keys or page content.
+void note(const char *step, HRESULT hr = S_OK) {
+    static HANDLE file = [] {
+        const std::wstring dir = dataFolder();
+        if (dir.empty()) return INVALID_HANDLE_VALUE;
+        tv::fs::createDirectories(dir);
+        return CreateFileW(tv::fs::join(dir, L"viewer.log").c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE,
+                           nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    }();
+    if (file == INVALID_HANDLE_VALUE) return;
+    SYSTEMTIME t{};
+    GetLocalTime(&t);
+    char line[160];
+    const int n = wsprintfA(line, "%02d:%02d:%02d.%03d %s 0x%08x\r\n", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds,
+                            step, unsigned(hr));
+    DWORD written = 0;
+    WriteFile(file, line, DWORD(n), &written, nullptr);
+}
+
 struct Viewer {
     HWND window = nullptr;
     HHOOK hook = nullptr;
@@ -119,7 +148,10 @@ struct Viewer {
         if (controller) controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
     }
     void setFullscreen(bool on);
-    void startFailed() { PostMessageW(window, kStartFailed, 0, 0); }
+    void startFailed(const char *step, HRESULT hr) {
+        note(step, hr);
+        PostMessageW(window, kStartFailed, 0, 0);
+    }
     void start();
     void attach();
 };
@@ -212,12 +244,14 @@ void Viewer::attach() {
                  ICoreWebView2WebMessageReceivedEventArgs *>(
         [this](ICoreWebView2 *, ICoreWebView2WebMessageReceivedEventArgs *args) {
             PWSTR raw = nullptr;
+            // A page that talks back is alive: the browser is not needed.
             if (FAILED(args->get_Source(&raw)) || viewer::originOf(takeString(raw)) != origin) return;
             raw = nullptr;
             if (FAILED(args->TryGetWebMessageAsString(&raw))) return;
             const std::wstring text = takeString(raw);
             if (text != L"remote:1" && text != L"remote:0") return;
             const bool shown = text == L"remote:1";
+            note(shown ? "keyboard to remote" : "keyboard local");
             if (remoteShown && !shown) letGo();
             remoteShown = shown;
         },
@@ -229,14 +263,28 @@ void Viewer::attach() {
             PWSTR raw = nullptr;
             const std::wstring to = SUCCEEDED(args->get_Uri(&raw)) ? takeString(raw) : L"";
             if (viewer::originOf(to) != origin) { // this window shows one host only
+                note("left the host's address");
                 args->put_Cancel(TRUE);
                 openExternally(to);
                 return;
             }
+            note("page requested");
             keys.reset();
             remoteShown = false;
         },
         [&](auto *cb) { return web->add_NavigationStarting(cb, &token); });
+
+    withCallback<ICoreWebView2NavigationCompletedEventHandler, ICoreWebView2 *,
+                 ICoreWebView2NavigationCompletedEventArgs *>(
+        [this](ICoreWebView2 *, ICoreWebView2NavigationCompletedEventArgs *args) {
+            BOOL ok = FALSE;
+            COREWEBVIEW2_WEB_ERROR_STATUS status{};
+            args->get_IsSuccess(&ok);
+            args->get_WebErrorStatus(&status);
+            KillTimer(window, kStartTimer); // an error page says more than another browser window
+            note(ok ? "page loaded" : "page failed", HRESULT(status));
+        },
+        [&](auto *cb) { return web->add_NavigationCompleted(cb, &token); });
 
     withCallback<ICoreWebView2NewWindowRequestedEventHandler, ICoreWebView2 *,
                  ICoreWebView2NewWindowRequestedEventArgs *>(
@@ -267,49 +315,54 @@ void Viewer::attach() {
             args->get_ProcessFailedKind(&kind);
             keys.reset();
             remoteShown = false;
-            if (kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED) startFailed();
+            if (kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED) startFailed("browser process ended", E_FAIL);
             else if (kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED) web->Reload();
+            note("process failed, kind", HRESULT(kind));
         },
         [&](auto *cb) { return web->add_ProcessFailed(cb, &token); });
 
     const HRESULT hr = withCallback<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler, HRESULT, PCWSTR>(
-        [this](HRESULT, PCWSTR) {
+        [this](HRESULT added, PCWSTR) {
+            note("script added", added);
             // Without the script the page still works, only without the extra shortcuts.
-            if (web && FAILED(web->Navigate(url.c_str()))) startFailed();
+            const HRESULT went = web ? web->Navigate(url.c_str()) : E_UNEXPECTED;
+            if (FAILED(went)) startFailed("navigate", went);
         },
         [&](auto *cb) { return web->AddScriptToExecuteOnDocumentCreated(viewer::kBridgeScript, cb); });
-    if (FAILED(hr)) startFailed();
+    if (FAILED(hr)) startFailed("add script", hr);
 }
 
 void Viewer::start() {
-    std::wstring data;
-    PWSTR local = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local)) && local)
-        data = tv::fs::join(tv::fs::join(local, L"CokacRemote"), L"WebView2");
-    CoTaskMemFree(local);
+    std::wstring data = dataFolder();
+    if (!data.empty()) data = tv::fs::join(data, L"WebView2");
+    note("start");
+    SetTimer(window, kStartTimer, kStartTimeoutMs, nullptr);
 
     const HRESULT hr =
         withCallback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, HRESULT, ICoreWebView2Environment *>(
             [this](HRESULT result, ICoreWebView2Environment *env) {
-                if (FAILED(result) || !env) return startFailed();
+                note("environment", result);
+                if (FAILED(result) || !env) return startFailed("no environment", result);
                 const HRESULT made = withCallback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, HRESULT,
                                                   ICoreWebView2Controller *>(
                     [this](HRESULT created, ICoreWebView2Controller *c) {
-                        if (FAILED(created) || !c) return startFailed();
+                        note("controller", created);
+                        if (FAILED(created) || !c) return startFailed("no controller", created);
                         controller.reset(c);
-                        if (FAILED(controller->get_CoreWebView2(web.put())) || !web) return startFailed();
+                        const HRESULT got = controller->get_CoreWebView2(web.put());
+                        if (FAILED(got) || !web) return startFailed("no web view", got);
                         resize();
                         attach();
                         focus();
                     },
                     [&](auto *cb) { return env->CreateCoreWebView2Controller(window, cb); });
-                if (FAILED(made)) startFailed();
+                if (FAILED(made)) startFailed("create controller", made);
             },
             [&](auto *cb) {
                 return CreateCoreWebView2EnvironmentWithOptions(nullptr, data.empty() ? nullptr : data.c_str(), nullptr,
                                                                 cb);
             });
-    if (FAILED(hr)) startFailed(); // the WebView2 runtime is missing
+    if (FAILED(hr)) startFailed("create environment", hr); // the WebView2 runtime is missing
 }
 
 LRESULT CALLBACK viewerProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
@@ -350,11 +403,18 @@ LRESULT CALLBACK viewerProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         break;
+    case WM_TIMER:
+        if (wp == kStartTimer) {
+            KillTimer(w, kStartTimer);
+            v->startFailed("no page in time", E_ABORT);
+        }
+        return 0;
     case kReleaseKeyboard:
         v->letGo();
         ShowWindow(w, SW_MINIMIZE);
         return 0;
     case kStartFailed:
+        KillTimer(w, kStartTimer);
         // Connect the way earlier versions did.
         if (!panel_ui::openUrl(v->url, true))
             MessageBoxW(w, tv::i18n::tr(tv::resolvedLanguage(), tv::i18n::Key::ErrOpenBrowser).c_str(),
@@ -398,7 +458,7 @@ int runViewer(HINSTANCE instance, const std::wstring &url, int show) {
     MONITORINFO mi{sizeof mi};
     GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &mi);
     const int workW = mi.rcWork.right - mi.rcWork.left, workH = mi.rcWork.bottom - mi.rcWork.top;
-    v.window = CreateWindowExW(0, kViewerClass, L"RCTailRemote", WS_OVERLAPPEDWINDOW, mi.rcWork.left + workW / 10,
+    v.window = CreateWindowExW(0, kViewerClass, L"RCTailRemote", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, mi.rcWork.left + workW / 10,
                                mi.rcWork.top + workH / 10, workW * 8 / 10, workH * 8 / 10, nullptr, nullptr, instance,
                                nullptr);
     if (!v.window) {
