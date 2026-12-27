@@ -314,11 +314,30 @@ static void testConfigureServeBoundary() {
     }
 }
 
+void testRemoveServe() {
+    auto turnsOff = [](const char* status) {
+        std::wstring last;
+        const bool ok = removeServeWith([&](std::wstring args, std::string& out, std::string&, TailnetErrKind*) {
+            last = args;
+            out = status;
+            return true;
+        });
+        CHECK(ok == (last == L"serve --https=7443 off"));
+        return ok;
+    };
+    CHECK(turnsOff(R"({"Web":{"pc.ts.net:7443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:17581"}}}}})"));
+    CHECK(!turnsOff(R"({"Web":{"pc.ts.net:7443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:8080"}}}}})"));
+    CHECK(!turnsOff(R"({"Web":{"pc.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:17581"}}}}})"));
+    CHECK(!turnsOff("{}"));
+    CHECK(!turnsOff("{bad"));
+}
+
 int main() {
     testCurrentAndStaleOwnMappings();
     testConflictsAndPublicFunnel();
     testTailscaleCliFromServiceBinaryPath();
     testConfigureServeBoundary();
+    testRemoveServe();
     std::printf("test_tailnet_serve: %d checks passed\n", g_checks);
     return 0;
 }

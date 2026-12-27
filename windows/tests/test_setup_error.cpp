@@ -73,7 +73,7 @@ void testPackUnpack() {
         SetupStage::InvalidInstallDir, SetupStage::ExtractPayload, SetupStage::PrepareInstallDir,
         SetupStage::HardenPermissions, SetupStage::CopyFiles,      SetupStage::ServiceOpenScm,
         SetupStage::ServiceConfig,     SetupStage::ServiceStart,   SetupStage::ServiceLaunch,
-        SetupStage::ServiceRemove,     SetupStage::Uninstall,
+        SetupStage::ServiceRemove,     SetupStage::Uninstall,     SetupStage::OldVersion,
     };
     const uint32_t errs[] = {0u, 2u, 5u, 32u, 1072u, 1460u, 0xFFFFFu};
     for (SetupStage st : stages) {
@@ -132,7 +132,7 @@ void testFormatSetupError() {
         SetupStage::InvalidInstallDir, SetupStage::ExtractPayload, SetupStage::PrepareInstallDir,
         SetupStage::HardenPermissions, SetupStage::CopyFiles,      SetupStage::ServiceOpenScm,
         SetupStage::ServiceConfig,     SetupStage::ServiceStart,   SetupStage::ServiceLaunch,
-        SetupStage::ServiceRemove,     SetupStage::Uninstall,
+        SetupStage::ServiceRemove,     SetupStage::Uninstall,     SetupStage::OldVersion,
     };
     for (SetupStage st : stages) {
         const std::wstring msg = formatSetupError(packSetupError(st, 1053u));

@@ -198,5 +198,21 @@ inline bool configureServeWith(const Tailnet& net, std::string& err, TailnetErrK
     return runTailscale(L"serve --bg --https=7443 http://127.0.0.1:17581", ignored, err, kindOut);
 }
 
+// Turns off this program's own entry on port 7443 and leaves any other alone.
+template <class RunTailscale>
+inline bool removeServeWith(RunTailscale&& runTailscale) {
+    std::string raw, err;
+    if (!runTailscale(L"serve status --json", raw, err, nullptr)) return false;
+    auto config = JsonDoc::parse(raw);
+    if (!config.isObject()) return false;
+    size_t own = 0, other = 0;
+    config.root()["Web"].forEachObject([&](std::string_view key, JsonVal entry) {
+        if (key.ends_with(":7443")) ++(isOwnServeWebEntry(entry) ? own : other);
+    });
+    if (!own || other) return false;
+    return runTailscale(L"serve --https=7443 off", raw, err, nullptr);
+}
+bool removeServe();
+
 std::wstring executableDirectory();
 } // namespace tv

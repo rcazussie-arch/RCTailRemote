@@ -122,6 +122,7 @@ bool extractProtectedPayloadFromSetupExe(const std::wstring &setupExePath, std::
                                          std::wstring &errOut, DWORD *winErrOut = nullptr);
 bool performInstall(const std::wstring &targetDirStr, bool installService, bool desktopShortcut,
                     std::wstring &errOut, uint32_t *codeOut = nullptr);
+void removeUserData();
 bool performUninstall(std::wstring &errOut, uint32_t *codeOut = nullptr);
 InstallerLaunchArgs parseInstallerCommandLine(const std::wstring &defaultDir, std::string &langOut);
 std::optional<int> runInstallerWorkerOrSilent(const InstallerLaunchArgs &args, const std::wstring &installDir);

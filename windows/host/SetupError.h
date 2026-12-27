@@ -17,6 +17,7 @@ enum class SetupStage : uint8_t {
     ServiceLaunch = 9,
     ServiceRemove = 10,
     Uninstall = 11,
+    OldVersion = 12,
 };
 
 constexpr uint32_t kSetupErrorMagic = 0x2C000000u;
@@ -44,6 +45,9 @@ constexpr bool isPackedSetupError(uint32_t code) noexcept {
            unpackSetupStage(code) != SetupStage::None;
 }
 
+inline constexpr wchar_t kOldVersionMessage[] =
+    L"An older version (CokacRemote) is still here. Uninstall it in Windows Settings > Apps, then try again.";
+
 inline std::wstring formatSetupError(uint32_t code, bool uninstall = false) {
     if (!isPackedSetupError(code)) {
         return uninstall ? L"Uninstall could not be completed." : L"Installation could not be completed.";
@@ -69,6 +73,8 @@ inline std::wstring formatSetupError(uint32_t code, bool uninstall = false) {
         return L"Could not remove Remote Unlock.";
     case SetupStage::Uninstall:
         return L"Uninstall could not be completed.";
+    case SetupStage::OldVersion:
+        return kOldVersionMessage;
     case SetupStage::None:
         break;
     }

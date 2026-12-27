@@ -1,8 +1,10 @@
 #include "InstallerInternal.h"
 #include "Firewall.h"
 #include "I18n.h"
+#include "OldVersion.h"
 #include "SetupError.h"
 #include "SmallContainers.h"
+#include "Tailnet.h"
 #include "WinFs.h"
 #include <windows.h>
 #include <aclapi.h>
@@ -378,6 +380,11 @@ bool performInstall(const std::wstring &targetDirStr, bool installService, bool 
         return failCode(tv::packSetupError(stage, winErr));
     };
 
+    if (tv::oldVersionPresent()) {
+        errOut = tv::kOldVersionMessage;
+        return failStage(tv::SetupStage::OldVersion);
+    }
+
     std::wstring targetDir = fs::stripTrailingSeparators(fs::normalize(targetDirStr));
     if (!isSafeInstallDir(targetDir, errOut)) {
         return failStage(tv::SetupStage::InvalidInstallDir);
@@ -597,6 +604,29 @@ bool performInstall(const std::wstring &targetDirStr, bool installService, bool 
     return true;
 }
 
+static std::wstring dataFolder(const KNOWNFOLDERID &id, const wchar_t *name) {
+    PWSTR base = nullptr;
+    std::wstring dir;
+    if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &base)) && base && *base) dir = fs::join(base, name);
+    CoTaskMemFree(base);
+    return dir;
+}
+
+// The viewer's browser processes let go of their files a moment after the program ends.
+static void removeDataFolder(const std::wstring &dir) {
+    for (int i = 0; i < 20 && !dir.empty() && !fs::removeAll(dir); ++i) Sleep(250);
+}
+
+void removeUserData() {
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"RCTailRemote");
+    RegDeleteKeyValueW(HKEY_CURRENT_USER,
+                       L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run",
+                       L"RCTailRemote");
+    RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\RCTailRemote");
+    removeDataFolder(dataFolder(FOLDERID_LocalAppData, L"RCTailRemote"));
+    removeDataFolder(dataFolder(FOLDERID_LocalAppData, L"Temp\\RCTailRemoteClipboard"));
+}
+
 bool performUninstall(std::wstring &errOut, uint32_t *codeOut) {
     if (codeOut) *codeOut = 0;
     std::wstring targetDir = fs::stripTrailingSeparators(fs::normalize(defaultInstallDir()));
@@ -606,11 +636,13 @@ bool performUninstall(std::wstring &errOut, uint32_t *codeOut) {
     }
     stopRunningInstances();
     tv::removeFirewallRules();
+    tv::removeServe();
 
     removeShortcuts();
     updateSystemPath(targetDir, false);
-    RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"RCTailRemote");
-    RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\RCTailRemote");
+    removeDataFolder(dataFolder(FOLDERID_ProgramData, L"RCTailRemote"));
+    // Otherwise the program that asked for administrator rights does it, as the user who owns the data.
+    if (!gSetupUiPid) removeUserData();
     RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RCTailRemote");
     RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"Software\\RCTailRemote");
 
@@ -661,8 +693,12 @@ bool performUninstall(std::wstring &errOut, uint32_t *codeOut) {
         // Elevated deferred cleanup: wait for the setup UI (or self) to exit, then delete
         // RCTailRemote.exe / legacy Uninstall.exe and remove targetDir only if empty.
         auto legacyUninstall = fs::join(targetDir, L"Uninstall.exe");
-        MoveFileExW(hostExe.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
-        MoveFileExW(legacyUninstall.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+        // Under another name, so that the next restart cannot delete a newly installed program.
+        auto leaving = hostExe + L"." + std::to_wstring(GetTickCount64()) + L".old";
+        if (MoveFileExW(hostExe.c_str(), leaving.c_str(), 0)) {
+            hostExe = leaving;
+            MoveFileExW(hostExe.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+        }
 
         DWORD waitPid = gSetupUiPid ? gSetupUiPid : GetCurrentProcessId();
         wchar_t sysDir[MAX_PATH]{};

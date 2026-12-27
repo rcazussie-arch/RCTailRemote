@@ -12,7 +12,7 @@ Both devices need Tailscale on the same tailnet. Only the host needs RCTailRemot
 
 ## Install & Run
 
-Versions up to 1.4.13 were installed as CokacRemote. Uninstall them before installing this one; settings are not carried over. Packages with `-local-test` in their name are self-signed test builds.
+Versions up to 1.4.13 were installed as CokacRemote. Uninstall them before installing this one. Setup stops while one is still here, because both use the same ports. Settings are not carried over. Uninstalling removes the program together with its password, settings and logs; the optional virtual display driver stays. Packages with `-local-test` in their name are self-signed test builds.
 
 - **Installer**: Run `RCTailRemote-<version>-windows-x64-setup.exe` (single-file self-extracting setup).
 - **Portable**: Extract `RCTailRemote-<version>-windows-x64.zip` and run `RCTailRemote.exe` in your signed-in Windows desktop session.

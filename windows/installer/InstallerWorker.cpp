@@ -167,6 +167,7 @@ std::optional<int> runInstallerWorkerOrSilent(const InstallerLaunchArgs &args, c
                 }
                 CloseHandle(sei.hProcess);
             }
+            if (args.uninstall && code == 0) removeUserData();
             return static_cast<int>(code);
         }
         std::wstring err;
@@ -233,6 +234,7 @@ bool runElevatedSetupWorker(HWND owner, bool uninstall, const std::wstring &dir,
         errOut = tv::formatSetupError(code, uninstall);
         return false;
     }
+    if (uninstall) removeUserData();
     return true;
 }
 

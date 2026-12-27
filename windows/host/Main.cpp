@@ -6,6 +6,7 @@
 #include "Host.h"
 #include "I18n.h"
 #include "Json.h"
+#include "OldVersion.h"
 #include "ServerControl.h"
 #include "Service.h"
 #include "SettingsStore.h"
@@ -384,6 +385,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int show) {
         return result;
     }
 
+    if (tv::oldVersionRunning()) {
+        MessageBoxW(nullptr, tv::kOldVersionMessage, L"RCTailRemote", MB_ICONWARNING);
+        return 1;
+    }
     const bool managedService = tv::serviceManaged();
     const bool serviceMode = managedService || isServiceHostRunning();
     HANDLE hostSingle = nullptr;

@@ -17,11 +17,26 @@ enum RCTailRemoteApp {
         if CommandLine.arguments.count == 1 {
             RCTailRemoteCLI.activateExistingIfRunning()
         }
+        stopIfOldVersionRuns()
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
         withExtendedLifetime(delegate) { app.run() }
+    }
+
+    /// Versions up to 1.4.13 were a separate app on the same ports; the two must not run together.
+    private static func stopIfOldVersionRuns() {
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: "com.cokacdir.cokacremote").isEmpty else { return }
+        NSLog("RCTailRemote: the older version (CokacRemote) is running")
+        if !CommandLine.arguments.contains("--headless") {
+            let alert = NSAlert()
+            alert.messageText = "CokacRemote is still running."
+            alert.informativeText = "Quit it and move it to the Trash, then open RCTailRemote again."
+            NSApplication.shared.activate(ignoringOtherApps: true)
+            alert.runModal()
+        }
+        exit(1)
     }
 }
 

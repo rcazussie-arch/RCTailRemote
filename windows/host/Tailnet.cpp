@@ -191,6 +191,7 @@ TailnetResult readTailnet() {
     return out;
 }
 
+bool removeServe() { return removeServeWith(tailscale); }
 bool configureServe(const Tailnet& net, std::string& err, TailnetErrKind* kindOut) {
     return configureServeWith(net, err, kindOut, tailscale);
 }
