@@ -59,7 +59,7 @@ static bool read_secret(char *buf) {
 
 bool tr_password_prompt(char *record) {
     char first[1026] = {0}, second[1026] = {0};
-    fputs("New CokacRemote password: ", stderr);
+    fputs("New RCTailRemote password: ", stderr);
     bool ok = read_secret(first);
     if (ok) {
         fputs("\nConfirm password: ", stderr);
