@@ -33,49 +33,18 @@ function harness(t, rtt = 42) {
   };
 }
 
-test('stable video cuts receiver delay only after two clean intervals and restores it on loss', async t => {
-  const { receiver, tick } = harness(t);
-  await tick();
-  await tick();
-  assert.equal(receiver.jitterBufferTarget, 30);
-  await tick();
-  assert.equal(receiver.jitterBufferTarget, 8);
-  assert.equal(receiver.playoutDelayHint, .008);
-  await tick({ packetsLost: 1 });
-  assert.equal(receiver.jitterBufferTarget, 30);
-  await tick();
-  assert.equal(receiver.jitterBufferTarget, 30);
-  await tick();
-  assert.equal(receiver.jitterBufferTarget, 8);
-  await tick({ jitter: .018 });
-  assert.equal(receiver.jitterBufferTarget, 30);
-});
-
-test('unknown jitter, stalled counters and receiver changes cannot reuse a low target', async t => {
-  const { controller, receiver, tick } = harness(t, 90);
-  await tick(); await tick(); await tick();
-  assert.equal(receiver.jitterBufferTarget, 15);
-  await tick({ packetsReceived: 220 });
-  assert.equal(receiver.jitterBufferTarget, 50);
-  await tick({ jitter: undefined }); await tick(); await tick();
-  assert.equal(receiver.jitterBufferTarget, 50);
-  const replacement = { jitterBufferTarget: null, playoutDelayHint: null };
-  controller.setReceiver(replacement);
-  await tick({ jitter: .001 });
-  assert.equal(replacement.jitterBufferTarget, 50);
-});
-
-test('a clean local stream requests minimal buffering and a frame drop restores browser control', async t => {
-  const { receiver, tick } = harness(t, 2);
-  await tick();
-  assert.equal(receiver.jitterBufferTarget, null);
-  await tick(); await tick();
-  assert.equal(receiver.jitterBufferTarget, 0);
-  await tick({ framesDropped: 1 });
-  assert.equal(receiver.jitterBufferTarget, null);
-  await tick(); await tick();
-  assert.equal(receiver.jitterBufferTarget, 0);
-});
+// This build uses the buffer control of TailRemote v2.3.1: it follows the round trip only.
+for (const [rtt, target] of [[2, 0], [7, null], [42, 30], [90, 50]]) {
+  test(`a ${rtt} ms round trip asks for a buffer of ${target}, whatever the frame counters say`, async t => {
+    const { receiver, tick } = harness(t, rtt);
+    await tick();
+    assert.equal(receiver.jitterBufferTarget, target);
+    for (let i = 1; i <= 6; i++) {
+      await tick({ framesDropped: i, freezeCount: i, packetsLost: i, jitter: .018 });
+      assert.equal(receiver.jitterBufferTarget, target);
+    }
+  });
+}
 
 test('buffer readout uses the most recent emitted frames and ignores counter resets', () => {
   const prev = { id: 'v', jitterBufferDelay: 4, jitterBufferEmittedCount: 100 };
@@ -92,72 +61,4 @@ test('buffer readout uses the most recent emitted frames and ignores counter res
     { ...prev, jitterBufferMinimumDelay: 2 },
     'jitterBufferMinimumDelay',
   )), 5);
-});
-
-function videoStats(i, minimum = 2, delay = 10) {
-  return {
-    jitter: .001,
-    jitterBufferEmittedCount: 30 * i,
-    jitterBufferMinimumDelay: minimum * 30 * i / 1000,
-    jitterBufferDelay: delay * 30 * i / 1000,
-    freezeCount: 0,
-  };
-}
-
-test('steady playback with measured headroom lowers the target and keeps it after the delay falls', async t => {
-  const { tick, receiver } = harness(t);
-  for (let i = 0; i < 5; i++) await tick(videoStats(i));
-  assert.equal(receiver.jitterBufferTarget, 8);
-  await tick(videoStats(5));
-  assert.equal(receiver.jitterBufferTarget, 4);
-  assert.equal(receiver.playoutDelayHint, .004);
-  await tick({ ...videoStats(6), jitterBufferDelay: 1.62 });
-  assert.equal(receiver.jitterBufferTarget, 4);
-  await tick({ ...videoStats(7), freezeCount: 1 });
-  assert.equal(receiver.jitterBufferTarget, 30);
-});
-
-test('a steady long path keeps a larger safety margin and backs off on loss', async t => {
-  const { tick, receiver } = harness(t, 90);
-  for (let i = 0; i <= 5; i++) await tick(videoStats(i, 6, 18));
-  assert.equal(receiver.jitterBufferTarget, 8);
-  await tick({ ...videoStats(6, 6, 18), packetsLost: 1 });
-  assert.equal(receiver.jitterBufferTarget, 50);
-  await tick(videoStats(7, 6, 18));
-  await tick(videoStats(8, 6, 18));
-  assert.equal(receiver.jitterBufferTarget, 15);
-});
-
-test('missing statistics, high minimum, low frame count or no measurable delay skip the extra reduction', async t => {
-  const { tick, receiver } = harness(t);
-  for (let i = 0; i <= 6; i++) await tick(videoStats(i, 6));
-  assert.equal(receiver.jitterBufferTarget, 8);
-  for (let i = 7; i <= 12; i++) await tick({ ...videoStats(i), jitterBufferMinimumDelay: undefined });
-  assert.equal(receiver.jitterBufferTarget, 8);
-  for (let i = 13; i <= 18; i++) await tick(videoStats(i, 1, 3));
-  assert.equal(receiver.jitterBufferTarget, 8);
-  for (let i = 19; i <= 26; i++) await tick({ ...videoStats(i), jitterBufferEmittedCount: 540 + (i - 18) * 4 });
-  assert.equal(receiver.jitterBufferTarget, 8);
-});
-
-test('a receiver restart immediately clears the old fast request', async t => {
-  const { tick, controller, receiver } = harness(t);
-  await tick(); await tick(); await tick();
-  assert.equal(receiver.jitterBufferTarget, 8);
-  controller.start();
-  assert.equal(receiver.jitterBufferTarget, null);
-  await tick();
-  assert.equal(receiver.jitterBufferTarget, 30);
-});
-
-test('a path change or a rising buffer minimum discards measured headroom', async t => {
-  const { tick, receiver } = harness(t);
-  for (let i = 0; i <= 5; i++) await tick(videoStats(i));
-  assert.equal(receiver.jitterBufferTarget, 4);
-  await tick({ ...videoStats(6), jitterBufferMinimumDelay: .51 });
-  assert.equal(receiver.jitterBufferTarget, 8);
-  for (let i = 7; i <= 10; i++) await tick(videoStats(i));
-  assert.equal(receiver.jitterBufferTarget, 4);
-  await tick(videoStats(11), 'other');
-  assert.equal(receiver.jitterBufferTarget, 30);
 });

@@ -3,6 +3,16 @@
 All notable changes are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## Unreleased
+
+## RCTailRemote 1.4.14.1 (2027-01-02)
+
+Mac only. The app shows it as 1.4.14; the build number is 1.4.14.1. The Windows files of 1.4.14 are unchanged.
+
+- **Video transport: back to the code before 1.4.11** — Sending, packet handling and the viewer's video buffer work as in TailRemote again, without the changes of 1.4.11. This does not fix the delay known in the Mac viewer: with H265, the picture in the app's own window can still fall behind by seconds after some minutes. Choose H264 there, or open the remote screen in Chrome.
+- **Mac host: Control and the scroll wheel no longer zoom the remote screen** — This takes back the zoom added in 1.4.14, for every kind of viewer. The pointer did not match the picture while the host's screen was zoomed.
+- **Mac viewer: the zoom gesture does nothing over the remote screen** — In the app's own window, the gesture set under "Use scroll gesture with modifier keys to zoom" is now ignored over the remote screen while system shortcuts are sent there. If this Mac is already zoomed in, you can still zoom back out. Other shortcuts go to the remote computer as before.
+
 ## RCTailRemote 1.4.14 (2026-12-27)
 
 - **The program is now named RCTailRemote everywhere** — App, program files, Windows service, command (`rctailremote`), settings folders and the Mac bundle identifier. Versions up to 1.4.13 were installed as CokacRemote and use the same ports, so uninstall them first. Settings are not carried over: set the remote password again. On a Mac, also allow Screen Recording and Accessibility again. Windows setup stops with a message while the old version is installed, and the app does on both systems while it is running. Computers with 1.4.13 or earlier can still connect to this version, and the other way round.

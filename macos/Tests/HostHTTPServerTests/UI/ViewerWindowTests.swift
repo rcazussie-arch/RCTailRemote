@@ -30,6 +30,31 @@ final class ViewerWindowTests: XCTestCase {
         XCTAssertEqual(press(&keys, 48, .maskCommand, armed: false), .pass)
     }
 
+    func testTheZoomGestureIsBlockedUntilThisMacIsZoomed() throws {
+        let name = "ViewerZoomTests-\(UUID().uuidString)"
+        let settings = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { settings.removePersistentDomain(forName: name) }
+        let scroll = CGEventType.scrollWheel.rawValue
+        func blocks(_ type: UInt32, _ flags: CGEventFlags) -> Bool {
+            ViewerKeys.blocksZoom(type: type, flags: flags, settings: settings)
+        }
+        XCTAssertFalse(blocks(scroll, .maskControl)) // zooming is off
+        settings.set(true, forKey: "closeViewScrollWheelToggle")
+        XCTAssertTrue(blocks(scroll, .maskControl))
+        XCTAssertTrue(blocks(scroll, [.maskControl, .maskAlphaShift]))
+        XCTAssertTrue(blocks(ViewerKeys.zoomEventType, .maskControl))
+        XCTAssertFalse(blocks(scroll, []))
+        XCTAssertFalse(blocks(scroll, .maskCommand))
+        XCTAssertFalse(blocks(scroll, [.maskControl, .maskShift]))
+        settings.set(1.4, forKey: "closeViewZoomFactor")
+        XCTAssertFalse(blocks(scroll, .maskControl))
+        XCTAssertFalse(blocks(ViewerKeys.zoomEventType, .maskControl))
+        settings.set(1, forKey: "closeViewZoomFactor")
+        settings.set(Int(CGEventFlags.maskAlternate.rawValue), forKey: "closeViewScrollWheelModifiersInt")
+        XCTAssertTrue(blocks(scroll, .maskAlternate))
+        XCTAssertFalse(blocks(scroll, .maskControl))
+    }
+
     func testLettingGoLeavesNoKeyDown() {
         var keys = ViewerKeys()
         _ = press(&keys, 48, .maskCommand)

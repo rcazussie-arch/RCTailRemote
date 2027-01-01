@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// Which keys the viewer window takes from macOS and hands to the remote page.
 ///
@@ -47,6 +48,26 @@ struct ViewerKeys {
     /// not see them come up either.
     mutating func reset() {
         for key in held.keys { held[key] = .stale }
+    }
+
+    /// kCGSEventZoom: macOS turns a scroll with the zoom keys held into this private type.
+    static let zoomEventType: UInt32 = 28
+    private static let zoomKeys: CGEventFlags = [.maskShift, .maskControl, .maskAlternate, .maskCommand]
+
+    /// Whether macOS would zoom this Mac's screen for a scroll event. Once it is zoomed in, the
+    /// answer is no, so that the user can zoom back out.
+    static func blocksZoom(type: UInt32, flags: CGEventFlags,
+                           settings: UserDefaults? = UserDefaults(suiteName: "com.apple.universalaccess")) -> Bool {
+        let held = flags.intersection(zoomKeys)
+        // Settings are only read while a modifier is held.
+        guard type == zoomEventType || (type == CGEventType.scrollWheel.rawValue && !held.isEmpty),
+              let settings, settings.bool(forKey: "closeViewScrollWheelToggle"),
+              settings.double(forKey: "closeViewZoomFactor") <= 1 else { return false }
+        if type == zoomEventType { return true }
+        // Missing until someone picks another key than Control.
+        let saved = (settings.object(forKey: "closeViewScrollWheelModifiersInt") as? Int)
+            .map { CGEventFlags(rawValue: UInt64(truncatingIfNeeded: $0)).intersection(zoomKeys) }
+        return held == saved ?? .maskControl
     }
 
     private static func macOSActsOn(_ code: String, _ mods: Int) -> Bool {

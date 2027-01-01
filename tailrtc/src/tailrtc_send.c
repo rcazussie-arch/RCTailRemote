@@ -97,19 +97,6 @@ int tailrtc_send_video_frame_ex(tailrtc_t *rtc, const tailrtc_video_frame_t *fra
     ctx.enqueue_ms = tailrtc_now_ms();
 
     tailrtc_mutex_lock(&rtc->send_lock);
-    uint32_t need_pkts = tailrtc_video_frame_packet_count(&rtc->rtp_sender, frame);
-    uint32_t used_slots = tailrtc_slab_used(&rtc->tx_slab);
-    uint32_t free_slots = (used_slots < TAILRTC_SLAB_SLOTS) ? (TAILRTC_SLAB_SLOTS - used_slots) : 0u;
-    if (need_pkts > free_slots) {
-        tailrtc_mutex_unlock(&rtc->send_lock);
-        atomic_fetch_add_explicit(&rtc->tx_slab.drops, 1u, memory_order_relaxed);
-        if (need_pkts > TAILRTC_SLAB_SLOTS) {
-            atomic_store_explicit(&rtc->slab_oversized_stepdown, 1, memory_order_release);
-        }
-        atomic_store_explicit(&rtc->slab_kf_pending, 1, memory_order_release);
-        tailrtc_wake_io_thread(rtc);
-        return -1;
-    }
     ctx.hdr_len = (uint8_t)tailrtc_rtp_sender_header_len(&rtc->rtp_sender);
     ctx.twcc_offset = tailrtc_rtp_sender_twcc_offset(&rtc->rtp_sender);
 
@@ -158,8 +145,7 @@ int tailrtc_send_video_frame_ex(tailrtc_t *rtc, const tailrtc_video_frame_t *fra
     }
 
     if (pkts < 0 && ctx.emit_failed) {
-        atomic_store_explicit(&rtc->slab_kf_pending, 1, memory_order_release);
-        tailrtc_wake_io_thread(rtc);
+        tailrtc_fire_request_keyframe(rtc);
     }
 
     return pkts;

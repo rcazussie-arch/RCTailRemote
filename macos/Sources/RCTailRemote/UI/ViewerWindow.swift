@@ -82,7 +82,8 @@ final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
     private func updateTap() {
         guard armed else { return stopTap() }
         guard tap == nil else { return }
-        let mask = CGEventMask(1 << CGEventType.keyDown.rawValue | 1 << CGEventType.keyUp.rawValue)
+        let mask = CGEventMask(1 << CGEventType.keyDown.rawValue | 1 << CGEventType.keyUp.rawValue
+            | 1 << CGEventType.scrollWheel.rawValue | 1 << ViewerKeys.zoomEventType)
         tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
             callback: { _, type, event, context in
@@ -112,6 +113,12 @@ final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
 
     /// Returns whether the event is kept from macOS.
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
+        if type == .scrollWheel || type.rawValue == ViewerKeys.zoomEventType {
+            // Zooming this Mac's screen can leave the remote picture standing still, so over that
+            // picture the gesture does nothing, here or on the remote computer.
+            return armed && ViewerKeys.blocksZoom(type: type.rawValue, flags: event.flags)
+                && webView.bounds.contains(webView.convert(window.mouseLocationOutsideOfEventStream, from: nil))
+        }
         guard type == .keyDown || type == .keyUp else {
             // macOS turned the tap off; key releases may have been missed.
             letGo()

@@ -40,14 +40,12 @@ static int test_commit(void *vctx, size_t len)
 
 static void test_slab_capacity_drops_and_wraparound(void)
 {
-    CHECK(TAILRTC_SLAB_SLOTS == 2048u);
-    const uint32_t half = TAILRTC_SLAB_SLOTS / 2u;
+    CHECK(TAILRTC_SLAB_SLOTS == 1024u);
     tailrtc_slab_t *slab = (tailrtc_slab_t *)calloc(1, sizeof(*slab));
     CHECK(slab != NULL);
     tailrtc_slab_init(slab);
-    CHECK(tailrtc_slab_used(slab) == 0u);
 
-    /* Fill all slots */
+    /* Fill all 1024 slots */
     for (uint32_t seq = 0; seq < TAILRTC_SLAB_SLOTS; seq++) {
         uint32_t widx = 0;
         uint8_t *buf = tailrtc_slab_acquire_write(slab, &widx);
@@ -56,7 +54,6 @@ static void test_slab_capacity_drops_and_wraparound(void)
         memcpy(buf, &seq, sizeof(seq));
         tailrtc_slab_commit_write(slab, widx, (uint16_t)sizeof(seq), 1000ULL + seq);
     }
-    CHECK(tailrtc_slab_used(slab) == TAILRTC_SLAB_SLOTS);
     CHECK(atomic_load(&slab->drops) == 0u);
 
     /* Acquisitions past capacity must fail and increment drops */
@@ -65,8 +62,8 @@ static void test_slab_capacity_drops_and_wraparound(void)
     CHECK(tailrtc_slab_acquire_write(slab, &dummy_idx) == NULL);
     CHECK(atomic_load(&slab->drops) == 2u);
 
-    /* Drain first half of slots and verify FIFO order */
-    for (uint32_t expected = 0; expected < half; expected++) {
+    /* Drain first 512 slots and verify FIFO order */
+    for (uint32_t expected = 0; expected < 512u; expected++) {
         uint32_t ridx = 0;
         uint16_t rlen = 0;
         uint64_t renq = 0;
@@ -77,10 +74,9 @@ static void test_slab_capacity_drops_and_wraparound(void)
         CHECK(got == expected);
         tailrtc_slab_release_read(slab, ridx);
     }
-    CHECK(tailrtc_slab_used(slab) == half);
 
-    /* Enqueue another half across ring wraparound */
-    for (uint32_t seq = TAILRTC_SLAB_SLOTS; seq < TAILRTC_SLAB_SLOTS + half; seq++) {
+    /* Enqueue 512 more slots across ring wraparound (1024..1535) */
+    for (uint32_t seq = 1024u; seq < 1536u; seq++) {
         uint32_t widx = 0;
         uint8_t *buf = tailrtc_slab_acquire_write(slab, &widx);
         CHECK(buf != NULL);
@@ -88,13 +84,12 @@ static void test_slab_capacity_drops_and_wraparound(void)
         memcpy(buf, &seq, sizeof(seq));
         tailrtc_slab_commit_write(slab, widx, (uint16_t)sizeof(seq), 1000ULL + seq);
     }
-    CHECK(tailrtc_slab_used(slab) == TAILRTC_SLAB_SLOTS);
     CHECK(atomic_load(&slab->drops) == 2u);
     CHECK(tailrtc_slab_acquire_write(slab, &dummy_idx) == NULL);
     CHECK(atomic_load(&slab->drops) == 3u);
 
-    /* Drain all remaining slots and verify exact wraparound ordering */
-    for (uint32_t expected = half; expected < TAILRTC_SLAB_SLOTS + half; expected++) {
+    /* Drain all 1024 remaining slots (512..1535) and verify exact wraparound ordering */
+    for (uint32_t expected = 512u; expected < 1536u; expected++) {
         uint32_t ridx = 0;
         uint16_t rlen = 0;
         uint64_t renq = 0;
@@ -105,7 +100,6 @@ static void test_slab_capacity_drops_and_wraparound(void)
         CHECK(got == expected);
         tailrtc_slab_release_read(slab, ridx);
     }
-    CHECK(tailrtc_slab_used(slab) == 0u);
 
     uint32_t ridx = 0;
     uint16_t rlen = 0;
@@ -113,7 +107,7 @@ static void test_slab_capacity_drops_and_wraparound(void)
     free(slab);
 }
 
-static void test_h264_and_h265_packetization(void)
+int main(void)
 {
     tailrtc_rtp_sender_t sender;
     tailrtc_rtp_sender_init(&sender, 0xAABBCCDDu, 104, 1180);
@@ -446,333 +440,6 @@ static void test_h264_and_h265_packetization(void)
     CHECK(cap->lens[3] == 24u + 16u && (cap->pkts[3][1] & 0x80u) == 0x80u);
 
     free(cap);
-}
-
-typedef struct slab_cb_state_s {
-    int kf_count;
-    int bitrate_count;
-    uint32_t last_bitrate_bps;
-} slab_cb_state_t;
-
-static void test_on_kf(void *ud)
-{
-    slab_cb_state_t *st = (slab_cb_state_t *)ud;
-    st->kf_count++;
-}
-
-static void test_on_bitrate(void *ud, uint32_t bps)
-{
-    slab_cb_state_t *st = (slab_cb_state_t *)ud;
-    st->bitrate_count++;
-    st->last_bitrate_bps = bps;
-}
-
-static tailrtc_t *alloc_test_rtc(slab_cb_state_t *cb)
-{
-    tailrtc_t *rtc = (tailrtc_t *)calloc(1, sizeof(*rtc));
-    CHECK(rtc != NULL);
-    rtc->sock = TAILRTC_INVALID_SOCK;
-#if defined(_WIN32)
-    rtc->wake_sock = TAILRTC_INVALID_SOCK;
-#else
-    rtc->wake_pipe[0] = -1;
-    rtc->wake_pipe[1] = -1;
-#endif
-    tailrtc_mutex_init(&rtc->send_lock);
-    tailrtc_mutex_init(&rtc->stats_lock);
-    tailrtc_slab_init(&rtc->tx_slab);
-    tailrtc_rtp_sender_init(&rtc->rtp_sender, 0x11223344u, 96u, 1180u);
-    rtc->config.user_data = cb;
-    rtc->config.on_request_keyframe = test_on_kf;
-    rtc->config.on_target_bitrate = test_on_bitrate;
-    rtc->has_remote_addr = 1;
-    atomic_store(&rtc->connected, 1);
-    atomic_store(&rtc->video_enabled, 1);
-    atomic_store(&rtc->srtp, (tailrtc_srtp_t *)(uintptr_t)0x1);
-    rtc->bwe.min_bps = 300000u;
-    rtc->bwe.max_bps = 25000000u;
-    rtc->bwe.target_bps = 20000000u;
-    rtc->bwe.delay_target_bps = 20000000u;
-    rtc->bwe.loss_target_bps = 20000000u;
-    return rtc;
-}
-
-static void free_test_rtc(tailrtc_t *rtc)
-{
-    tailrtc_mutex_destroy(&rtc->send_lock);
-    tailrtc_mutex_destroy(&rtc->stats_lock);
-    free(rtc);
-}
-
-static void test_exact_packet_count_and_atomic_admission(void)
-{
-    slab_cb_state_t cb;
-    memset(&cb, 0, sizeof(cb));
-    tailrtc_t *rtc = alloc_test_rtc(&cb);
-
-    /* Ten 1200-byte Annex-B H.264 NALs -> 2 packets per NAL = 20 packets */
-    const size_t nal_cnt = 10u;
-    const size_t nal_size = 1200u;
-    const size_t frame_len = nal_cnt * (4u + nal_size);
-    uint8_t *buf = (uint8_t *)calloc(1, frame_len);
-    CHECK(buf != NULL);
-    for (size_t i = 0; i < nal_cnt; i++) {
-        uint8_t *p = buf + i * (4u + nal_size);
-        p[0] = 0; p[1] = 0; p[2] = 0; p[3] = 1;
-        p[4] = 0x41u;
-        memset(p + 5, (int)(0x10u + i), nal_size - 1u);
-    }
-
-    tailrtc_video_frame_t vf;
-    memset(&vf, 0, sizeof(vf));
-    vf.codec = TAILRTC_CODEC_H264;
-    vf.data = buf;
-    vf.len = frame_len;
-    vf.is_avcc = 0;
-    vf.rtp_timestamp_90khz = 90000u;
-    vf.is_keyframe = 0;
-
-    CHECK(tailrtc_video_frame_packet_count(&rtc->rtp_sender, &vf) == 20u);
-
-    /* Pre-fill slab leaving only 19 free slots; 20-packet frame must fail atomically */
-    for (uint32_t i = 0; i < TAILRTC_SLAB_SLOTS - 19u; i++) {
-        uint32_t widx = 0;
-        uint8_t *slot = tailrtc_slab_acquire_write(&rtc->tx_slab, &widx);
-        CHECK(slot != NULL);
-        tailrtc_slab_commit_write(&rtc->tx_slab, widx, 12u, 1000ULL);
-    }
-    uint16_t seq_before = rtc->rtp_sender.seq;
-    CHECK(tailrtc_send_video_frame_ex(rtc, &vf) == -1);
-    CHECK(tailrtc_slab_used(&rtc->tx_slab) == TAILRTC_SLAB_SLOTS - 19u);
-    CHECK(rtc->rtp_sender.seq == seq_before);
-    CHECK(atomic_load(&rtc->slab_kf_pending) == 1);
-
-    /* Free 1 slot (20 free) and verify all 20 packets enqueue cleanly */
-    uint32_t ridx = 0;
-    CHECK(tailrtc_slab_peek_slot(&rtc->tx_slab, &ridx) != NULL);
-    tailrtc_slab_release_read(&rtc->tx_slab, ridx);
-    CHECK(tailrtc_send_video_frame_ex(rtc, &vf) == 20);
-    CHECK(tailrtc_slab_used(&rtc->tx_slab) == TAILRTC_SLAB_SLOTS);
-
-    free(buf);
-    free_test_rtc(rtc);
-}
-
-static void test_oversized_frame_triggers_bitrate_stepdown(void)
-{
-    slab_cb_state_t cb;
-    memset(&cb, 0, sizeof(cb));
-    tailrtc_t *rtc = alloc_test_rtc(&cb);
-
-    /* Single Annex-B NAL exceeding TAILRTC_SLAB_SLOTS packets */
-    const size_t nal_size = (size_t)(TAILRTC_SLAB_SLOTS + 10u) * 1180u;
-    uint8_t *buf = (uint8_t *)calloc(1, 4u + nal_size);
-    CHECK(buf != NULL);
-    buf[0] = 0; buf[1] = 0; buf[2] = 0; buf[3] = 1;
-    buf[4] = 0x65u;
-
-    tailrtc_video_frame_t vf;
-    memset(&vf, 0, sizeof(vf));
-    vf.codec = TAILRTC_CODEC_H264;
-    vf.data = buf;
-    vf.len = 4u + nal_size;
-    vf.is_avcc = 0;
-    vf.rtp_timestamp_90khz = 180000u;
-    vf.is_keyframe = 1;
-
-    CHECK(tailrtc_video_frame_packet_count(&rtc->rtp_sender, &vf) > TAILRTC_SLAB_SLOTS);
-    CHECK(tailrtc_send_video_frame_ex(rtc, &vf) == -1);
-    CHECK(tailrtc_slab_used(&rtc->tx_slab) == 0u);
-    CHECK(atomic_load(&rtc->slab_oversized_stepdown) == 1);
-    CHECK(atomic_load(&rtc->slab_kf_pending) == 1);
-
-    CHECK(tailrtc_drain_tx_slab(rtc) == 0);
-    CHECK(cb.bitrate_count == 1);
-    CHECK(cb.last_bitrate_bps == 15000000u);
-    CHECK(rtc->bwe.target_bps == 15000000u);
-    CHECK(cb.kf_count == 1);
-    CHECK(atomic_load(&rtc->slab_oversized_stepdown) == 0);
-    CHECK(atomic_load(&rtc->slab_kf_pending) == 0);
-
-    free(buf);
-    free_test_rtc(rtc);
-}
-
-static void test_slab_recovery_retries_after_debounce(void)
-{
-    slab_cb_state_t cb;
-    memset(&cb, 0, sizeof(cb));
-    tailrtc_t *rtc = alloc_test_rtc(&cb);
-
-    uint64_t now = tailrtc_now_ms();
-    atomic_store(&rtc->last_kf_req_ms, now == 0 ? 1ULL : now);
-    atomic_store(&rtc->slab_kf_pending, 1);
-
-    /* Within 300 ms debounce window: callback suppressed, pending flag preserved */
-    CHECK(tailrtc_drain_tx_slab(rtc) == 0);
-    CHECK(cb.kf_count == 0);
-    CHECK(atomic_load(&rtc->slab_kf_pending) == 1);
-
-    /* After 300 ms debounce window expires: callback fires and pending flag clears */
-    uint64_t expired = (now > 350ULL) ? (now - 350ULL) : 1ULL;
-    atomic_store(&rtc->last_kf_req_ms, expired);
-    if (now <= 350ULL) {
-        atomic_store(&rtc->last_kf_req_ms, 0ULL);
-    }
-    CHECK(tailrtc_drain_tx_slab(rtc) == 0);
-    CHECK(cb.kf_count == 1);
-    CHECK(atomic_load(&rtc->slab_kf_pending) == 0);
-
-    free_test_rtc(rtc);
-}
-
-static void test_stale_flush_sets_pending_and_retries(void)
-{
-    slab_cb_state_t cb;
-    memset(&cb, 0, sizeof(cb));
-    tailrtc_t *rtc = alloc_test_rtc(&cb);
-
-    uint64_t now = tailrtc_now_ms();
-    atomic_store(&rtc->last_kf_req_ms, now == 0 ? 1ULL : now);
-    rtc->pacer_tokens_bytes = -1000.0;
-    rtc->pacer_last_us = tailrtc_now_us();
-
-    uint32_t widx = 0;
-    uint8_t *slot = tailrtc_slab_acquire_write(&rtc->tx_slab, &widx);
-    CHECK(slot != NULL);
-    memset(slot, 0, 20u);
-    tailrtc_slab_commit_write(&rtc->tx_slab, widx, 20u, (now > 400ULL) ? (now - 400ULL) : 1ULL);
-
-    CHECK(tailrtc_drain_tx_slab(rtc) == 0);
-    CHECK(tailrtc_slab_used(&rtc->tx_slab) == 0u);
-    CHECK(cb.kf_count == 0);
-    CHECK(atomic_load(&rtc->slab_kf_pending) == 1);
-
-    atomic_store(&rtc->last_kf_req_ms, 0ULL);
-    CHECK(tailrtc_drain_tx_slab(rtc) == 0);
-    CHECK(cb.kf_count == 1);
-    CHECK(atomic_load(&rtc->slab_kf_pending) == 0);
-
-    free_test_rtc(rtc);
-}
-
-static void parse_wire_playout_delay(const uint8_t *pkt, size_t len, uint8_t ext_id,
-                                     unsigned *out_min_10ms, unsigned *out_max_10ms)
-{
-    CHECK(len >= 16u);
-    CHECK((pkt[0] & 0x10u) != 0u);
-    CHECK(pkt[12] == 0xBEu && pkt[13] == 0xDEu);
-    size_t ext_bytes = (size_t)(((uint16_t)pkt[14] << 8) | pkt[15]) * 4u;
-    CHECK(16u + ext_bytes <= len);
-    size_t pos = 16u;
-    size_t end = 16u + ext_bytes;
-    int found = 0;
-    while (pos < end) {
-        if (pkt[pos] == 0x00u) {
-            pos++;
-            continue;
-        }
-        uint8_t id = (uint8_t)(pkt[pos] >> 4);
-        size_t elen = (size_t)(pkt[pos] & 0x0Fu) + 1u;
-        pos++;
-        CHECK(pos + elen <= end);
-        if (id == ext_id) {
-            CHECK(elen == 3u);
-            *out_min_10ms = ((unsigned)pkt[pos] << 4) | ((unsigned)pkt[pos + 1u] >> 4);
-            *out_max_10ms = (((unsigned)pkt[pos + 1u] & 0x0Fu) << 8) | (unsigned)pkt[pos + 2u];
-            found = 1;
-            break;
-        }
-        pos += elen;
-    }
-    CHECK(found == 1);
-}
-
-static void test_playout_delay_rtt_wire_extension(void)
-{
-    tailrtc_rtp_sender_t sender;
-    tailrtc_rtp_sender_init(&sender, 0x12345678u, 104u, 1180u);
-    tailrtc_rtp_sender_set_playout_delay(&sender, 5u);
-
-    cap_ctx_t *cap = (cap_ctx_t *)calloc(1, sizeof(*cap));
-    CHECK(cap != NULL);
-    tailrtc_slab_init(&cap->slab);
-
-    uint8_t frame[4 + 32];
-    frame[0] = 0; frame[1] = 0; frame[2] = 0; frame[3] = 1;
-    frame[4] = 0x41u;
-    memset(frame + 5, 0x5Au, 31u);
-
-    const double rtts[3] = {1.5, 8.0, 45.0};
-    const unsigned exp_min[3] = {0u, 0u, 0u};
-    const unsigned exp_max[3] = {0u, 2u, 10u};
-
-    for (int i = 0; i < 3; i++) {
-        tailrtc_rtp_sender_update_playout_delay(&sender, rtts[i]);
-        cap->count = 0;
-        int pkts = tailrtc_h264_packetize_frame(
-            &sender, frame, sizeof(frame), 0, 90000u + (uint32_t)i * 3000u, 0,
-            NULL, 0, NULL, 0, test_acquire, test_commit, cap);
-        CHECK(pkts == 1 && cap->count == 1);
-        unsigned min_10ms = 999u, max_10ms = 999u;
-        parse_wire_playout_delay(cap->pkts[0], cap->lens[0], 5u, &min_10ms, &max_10ms);
-        CHECK(min_10ms == exp_min[i] && max_10ms == exp_max[i]);
-    }
-
-    free(cap);
-}
-
-static void test_annexb_boundaries(void)
-{
-    /* Mixed prefixes, an empty NAL, escaped data and a prefix at the end. */
-    const uint8_t annex[] = {
-        0x99, 0,0,1, 0,0,0,1, 0x41,1, 0,0,3,1, 0x57,
-        0,0,1, 0x42,1,0xAA, 0,0,0,0,1, 0x44,1, 0,0,1
-    };
-    const uint8_t avcc[] = {
-        0,0,0,7, 0x41,1, 0,0,3,1, 0x57,
-        0,0,0,4, 0x42,1,0xAA,0, 0,0,0,2, 0x44,1
-    };
-    cap_ctx_t *cap = (cap_ctx_t *)calloc(1, sizeof(*cap));
-    CHECK(cap != NULL);
-    tailrtc_slab_init(&cap->slab);
-    for (int hevc = 0; hevc <= 1; ++hevc) {
-        cap->count = 0;
-        for (int prefixed = 0; prefixed <= 1; ++prefixed) {
-            tailrtc_rtp_sender_t sender;
-            tailrtc_rtp_sender_init(&sender, 123u, 104u, 1180u);
-            tailrtc_video_frame_t f = {0};
-            f.codec = hevc ? TAILRTC_CODEC_H265 : TAILRTC_CODEC_H264;
-            f.data = prefixed ? avcc : annex;
-            f.len = prefixed ? sizeof(avcc) : sizeof(annex);
-            f.is_avcc = prefixed;
-            CHECK(tailrtc_video_frame_packet_count(&sender, &f) == 3u);
-            int n = hevc
-                ? tailrtc_h265_packetize_frame(&sender, f.data, f.len, prefixed, 123, 0,
-                      NULL, 0, NULL, 0, NULL, 0, test_acquire, test_commit, cap)
-                : tailrtc_h264_packetize_frame(&sender, f.data, f.len, prefixed, 123, 0,
-                      NULL, 0, NULL, 0, test_acquire, test_commit, cap);
-            CHECK(n == 3);
-        }
-        CHECK(cap->count == 6);
-        for (int i = 0; i < 3; ++i) {
-            CHECK(cap->lens[i] == cap->lens[i+3]);
-            CHECK(memcmp(cap->pkts[i], cap->pkts[i+3], cap->lens[i]) == 0);
-            CHECK(((cap->pkts[i][1] & 0x80) != 0) == (i == 2));
-        }
-    }
-    free(cap);
-}
-
-int main(void)
-{
-    test_annexb_boundaries();
-    test_h264_and_h265_packetization();
-    test_exact_packet_count_and_atomic_admission();
-    test_oversized_frame_triggers_bitrate_stepdown();
-    test_slab_recovery_retries_after_debounce();
-    test_stale_flush_sets_pending_and_retries();
-    test_playout_delay_rtt_wire_extension();
     printf("test_rtp_packetizer: PASS\n");
     return 0;
 }
