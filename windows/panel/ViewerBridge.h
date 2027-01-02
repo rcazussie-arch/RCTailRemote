@@ -52,10 +52,13 @@ inline constexpr wchar_t kBridgeScript[] = LR"JS((() => {
     }).catch(() => { port.postMessage('clipboard-failed'); });
   };
   const zoomKeys = new Set(['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract']);
-  const zoomHeld = new Set();
+  const waiting = new Map(); // Windows keys that are down but not sent yet
+  const metaSent = new Set();
+  const dropped = new Set(); // keys that are down and will not be sent
   const press = ({ code, down, repeat, mods }) => {
     const stage = byId('stage');
     if (!stage) return;
+    if (code === 'MetaLeft' || code === 'MetaRight') metaSent[down ? 'add' : 'delete'](code);
     if (down && document.activeElement !== stage) stage.focus({ preventScroll: true });
     stage.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
       code,
@@ -69,31 +72,49 @@ inline constexpr wchar_t kBridgeScript[] = LR"JS((() => {
       cancelable: true,
     }));
   };
+  const sendWaiting = () => {
+    for (const [code, key] of waiting) {
+      dropped.delete(code);
+      press(key);
+    }
+    waiting.clear();
+  };
   port.addEventListener('message', ({ data }) => {
     if (data?.type === 'clipboard') {
       share(data.text);
       return;
     }
     if (data?.type === 'release') {
-      zoomHeld.clear();
+      for (const keys of [waiting, metaSent, dropped]) keys.clear();
       window.dispatchEvent(new Event('blur'));
       return;
     }
     if (data?.type !== 'key') return;
     // Windows key with plus or minus is Magnifier on a Windows host: it does nothing, here or
-    // there, like the zoom gesture in the Mac viewer. On a Mac host it zooms in the app in front.
-    if (data.down ? platform === 'windows' && (data.mods & 8) && zoomKeys.has(data.code) : zoomHeld.has(data.code)) {
-      if (!data.down) {
-        zoomHeld.delete(data.code);
-      } else if (!zoomHeld.has(data.code)) {
-        zoomHeld.add(data.code);
-        // The host saw the Windows key go down alone and would open Start when it comes up.
-        if (!(data.mods & 2)) {
-          press({ ...data, code: 'ControlLeft', mods: data.mods | 2 });
-          press({ ...data, code: 'ControlLeft', down: false });
-        }
+    // there, like the zoom gesture in the Mac viewer. Keys are sent as they were pressed or not
+    // at all. So the Windows key waits for the next key: alone it would open Start. A Mac host
+    // gets every key at once; there these zoom in the app in front.
+    const { code, down } = data;
+    if (code === 'MetaLeft' || code === 'MetaRight') {
+      if (down && platform === 'windows' && !metaSent.has(code)) {
+        if (!waiting.has(code)) waiting.set(code, data);
+        return;
+      }
+      if (!down && dropped.delete(code)) {
+        waiting.delete(code);
+        return;
+      }
+      if (!down) sendWaiting();
+    } else if (down ? waiting.size + metaSent.size && platform === 'windows' && zoomKeys.has(code) : dropped.has(code)) {
+      if (!down) {
+        dropped.delete(code);
+      } else {
+        dropped.add(code);
+        for (const key of waiting.keys()) dropped.add(key);
       }
       return;
+    } else if (down) {
+      sendWaiting();
     }
     press(data);
   });
