@@ -5,6 +5,12 @@ Each release section is the single source of truth for GitHub Release notes (ext
 
 ## Unreleased
 
+## RCTailRemote 1.4.14.5 (2027-01-02)
+
+Windows only. The program shows it as 1.4.14; the file names say 1.4.14.5. The Mac file stays at 1.4.14.4. Everything else in the Windows files is as in 1.4.14, the video transport too.
+
+- **Windows viewer: the Magnifier shortcut does nothing over a remote Windows screen** — In the app's own window, the Windows key with plus or minus no longer starts Magnifier on the remote PC, and not on this PC either, like the zoom gesture in the Mac viewer since 1.4.14.1. If the remote computer is a Mac, the keys still zoom in the app in front there. `Ctrl` with the wheel, plus or minus works in remote apps as before. Only the PC you connect from needs this version.
+
 ## RCTailRemote 1.4.14.4 (2027-01-02)
 
 Mac only. The app shows it as 1.4.14; the build number is 1.4.14.4. The Windows files of 1.4.14 are unchanged.
