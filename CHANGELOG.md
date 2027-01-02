@@ -3,6 +3,12 @@
 All notable changes are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## RCTailRemote 1.4.14.5 (2027-01-02)
+
+Windows only. The program shows it as 1.4.14; the file names say 1.4.14.5. The Mac file stays at 1.4.14.4. Everything else in the Windows files is as in 1.4.14, the video transport too.
+
+- **Windows viewer: the Magnifier shortcut does nothing over a remote Windows screen** — In the app's own window, the Windows key with plus or minus no longer starts Magnifier on the remote PC, and not on this PC either, as in the Mac viewer since 1.4.14.1. If the remote computer is a Mac, the keys still zoom in the app in front there. `Ctrl` with the wheel, plus or minus works in remote apps as before. Only the PC you connect from needs this version.
+
 ## RCTailRemote 1.4.14 (2026-12-27)
 
 - **The program is now named RCTailRemote everywhere** — App, program files, Windows service, command (`rctailremote`), settings folders and the Mac bundle identifier. Versions up to 1.4.13 were installed as CokacRemote and use the same ports, so uninstall them first. Settings are not carried over: set the remote password again. On a Mac, also allow Screen Recording and Accessibility again. Windows setup stops with a message while the old version is installed, and the app does on both systems while it is running. Computers with 1.4.13 or earlier can still connect to this version, and the other way round.
