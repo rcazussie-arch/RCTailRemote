@@ -7,42 +7,41 @@ Each release section is the single source of truth for GitHub Release notes (ext
 
 ## RCTailRemote 1.4.14.5 (2027-01-02)
 
-Windows only. The program shows it as 1.4.14; the file names say 1.4.14.5. The Mac file stays at 1.4.14.4. Everything else in the Windows files is as in 1.4.14, the video transport too.
+Windows only, shown in the program as 1.4.14.
 
-- **Windows viewer: the Magnifier shortcut does nothing over a remote Windows screen** — In the app's own window, the Windows key with plus or minus no longer starts Magnifier on the remote PC, and not on this PC either, like the zoom gesture in the Mac viewer since 1.4.14.1. If the remote computer is a Mac, the keys still zoom in the app in front there. `Ctrl` with the wheel, plus or minus works in remote apps as before. Only the PC you connect from needs this version.
+- **The Magnifier shortcut is not sent to a remote Windows PC** — The Windows key with plus or minus does nothing there or here. A remote Mac still gets the keys, and `Ctrl` with the wheel works as before.
 
 ## RCTailRemote 1.4.14.4 (2027-01-02)
 
-Mac only. The app shows it as 1.4.14; the build number is 1.4.14.4. The Windows files of 1.4.14 are unchanged.
+Mac only, shown in the app as 1.4.14.
 
-- **Mac viewer: the picture should no longer fall behind in the app's own window** — The window now leaves the optional RTP `playout-delay` extension out of its video offers, as CokacRemote Viewer does. With that extension, WebKit can keep decoding but show no new picture. The delay has not come back in use so far, but it could not be reproduced in a test, so the cause is not confirmed. If it still happens, choose H264 or open the remote screen in Chrome. Only the Mac you connect from needs this version.
+- **The picture should no longer fall behind in the app's own window** — The window declines the RTP `playout-delay` extension, as CokacRemote Viewer does. The cause is not confirmed. If it still happens, choose H264 or use Chrome.
 
 ## RCTailRemote 1.4.14.1 (2027-01-02)
 
-Mac only. The app shows it as 1.4.14; the build number is 1.4.14.1. The Windows files of 1.4.14 are unchanged.
+Mac only, shown in the app as 1.4.14.
 
-- **Video transport: back to the code before 1.4.11** — Sending, packet handling and the viewer's video buffer work as in TailRemote again, without the changes of 1.4.11. This does not fix the delay known in the Mac viewer: with H265, the picture in the app's own window can still fall behind by seconds after some minutes. Choose H264 there, or open the remote screen in Chrome.
-- **Mac host: Control and the scroll wheel no longer zoom the remote screen** — This takes back the zoom added in 1.4.14, for every kind of viewer. The pointer did not match the picture while the host's screen was zoomed.
-- **Mac viewer: the zoom gesture does nothing over the remote screen** — In the app's own window, the gesture set under "Use scroll gesture with modifier keys to zoom" is now ignored over the remote screen while system shortcuts are sent there. If this Mac is already zoomed in, you can still zoom back out. Other shortcuts go to the remote computer as before.
+- **Video transport as before 1.4.11** — The changes of 1.4.11 are taken back on the Mac.
+- **No scroll zoom of the remote screen** — The zoom added in 1.4.14 is removed, and the zoom gesture does nothing over the remote screen.
 
 ## RCTailRemote 1.4.14 (2026-12-27)
 
-- **The program is now named RCTailRemote everywhere** — App, program files, Windows service, command (`rctailremote`), settings folders and the Mac bundle identifier. Versions up to 1.4.13 were installed as CokacRemote and use the same ports, so uninstall them first. Settings are not carried over: set the remote password again. On a Mac, also allow Screen Recording and Accessibility again. Windows setup stops with a message while the old version is installed, and the app does on both systems while it is running. Computers with 1.4.13 or earlier can still connect to this version, and the other way round.
-- **Mac: remote screens open in the app's own window** — Choosing a computer under My Devices no longer opens a browser. While the remote screen is in front, `Command-Tab`, `Command-Space`, `Command-Q`, `Control`-arrows, screenshot shortcuts and the function keys go to the remote computer. `Control-Option-Shift-Command-Esc` gives the keyboard back and minimizes the window. This needs the Accessibility permission on the Mac you connect from. The Remote Screen menu can turn it off or open the browser instead. The window has its own sign-in, so the host's password is asked once more.
-- **Mac: the clipboard is shared both ways without a paste key** — In that window, copied text goes to the remote computer and text copied there comes back. Text that a password manager marks as private is not sent this way. The Remote Screen menu can turn this off. Images still go with the paste key. Files sent from the remote computer cannot be downloaded in this window yet; open the browser for that.
-- **Mac: full screen button** — The button in the remote screen's toolbar uses the window's own full screen, so shortcuts keep working there.
-- **Mac host: Control and the scroll wheel zoom the remote screen** — This works when "Use scroll gesture with modifier keys to zoom" is on at the host. If it is also on at the Mac you connect from, that Mac zooms instead.
-- **Windows: uninstalling leaves nothing behind** — It removes the program, service, firewall rule, password, settings, logs, automatic start and the app's own Tailscale address. The optional virtual display driver stays.
+- **The program is named RCTailRemote everywhere** — Uninstall 1.4.13 or earlier (CokacRemote) first: both use the same ports. Settings are not carried over, and a Mac asks for its permissions again.
+- **Mac: remote screens open in the app's own window** — System shortcuts such as `Command-Tab` go to the remote computer. `Control-Option-Shift-Command-Esc` gives the keyboard back. This needs the Accessibility permission.
+- **Mac: the clipboard is shared both ways** — Text that a password manager marks as private is not sent. Images need the paste key. Files from the remote computer can be downloaded only in the browser.
+- **Mac: full screen keeps the shortcuts working.**
+- **Mac host: Control and the scroll wheel zoom the remote screen** — Removed again in 1.4.14.1.
+- **Windows: uninstalling leaves nothing behind** except the optional virtual display driver.
 
 ## RCTailRemote 1.4.13 (2026-12-27)
 
-- **Windows: system shortcuts go to the remote computer** — Connect now opens the remote screen in the app's own window instead of a browser window. While that screen is in front, the Windows key and its combinations, `Alt+Tab`, `Alt+Esc`, `Alt+Space`, `Alt+F4`, `Ctrl+Esc`, `Ctrl+Shift+Esc` and `Print Screen` are sent to the remote computer without full screen. `Ctrl+Alt+Shift+Win+Esc` gives the keyboard back and minimizes the window. The window's system menu can turn this off or open the browser instead. `Ctrl+Alt+Del` always stays on this PC. Without the Microsoft Edge WebView2 runtime the browser opens as before. It reaches the host directly, never through the PC's proxy setting. If no page opens within 20 seconds, the browser takes over; `%LOCALAPPDATA%\CokacRemote\viewer.log` then shows the step that failed. The window has its own sign-in and settings, so the host's password is asked once more. The host does not need this version.
-- **Windows: the clipboard is shared both ways without a paste key** — In the app's own window, text copied on this PC reaches the remote computer at once, or when you come back to the window, so its right-click and menu paste work too. Text that a password manager marks as private is not sent this way. The window's system menu can turn this off. Images and files still go with the paste key. The host does not need this version.
-- **Windows: Connect returns to an open window** — Choosing a computer whose screen is already open brings that window to the front again. The name change to RCTailRemote had broken this.
+- **Windows: remote screens open in the app's own window** — The Windows key, `Alt+Tab`, `Alt+F4`, `Ctrl+Esc`, `Print Screen` and similar keys go to the remote computer. `Ctrl+Alt+Shift+Win+Esc` gives the keyboard back. This needs Microsoft Edge WebView2; without it, or if no page opens within 20 seconds, the browser opens.
+- **Windows: the clipboard is shared both ways** — Text that a password manager marks as private is not sent. Images and files need the paste key.
+- **Windows: Connect returns to a window that is already open.**
 
 ## RCTailRemote 1.4.12 (2026-12-26)
 
-- **Windows: server switch** — The app window and the tray menu show whether the server is on and can turn it on or off, with and without Remote unlock. Turning it off asks first, because remote sessions end and nobody can connect until it is turned on again at that PC. It stays off after a restart, an update, or opening the app again. With Remote unlock on, Windows asks for administrator approval. The switch is not part of the HTTP API.
+- **Windows: server switch** — The app window and the tray menu turn the server on and off. It stays off after a restart or an update, and can only be turned on again at that PC.
 - **Windows: clearer Quit** — The tray menu now says whether quitting also stops the server.
 - `cokacremote start` turns the switch back on. `cokacremote stop` still stops the server only for now.
 
