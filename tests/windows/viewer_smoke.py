@@ -68,6 +68,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Content-Type", "text/html")
             self.end_headers()
             self.wfile.write(TEST_PAGE)
+        elif url.path == "/api/status" and "/test" in self.seen:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"platform": "windows"}')
         else:
             super().do_GET()
 
@@ -246,12 +251,19 @@ def main():
 
     press((0x5B, 1), (0x45, 0))  # Win+E
     press((0x12, 0), (0x09, 0))  # Alt+Tab
+    press((0x5B, 1), (0xBB, 0))  # Win+Plus
+    press((0x5B, 1), (0x6D, 0))  # Win+Minus on the number pad
     press((0x41, 0))  # A
     time.sleep(2)
     print(Handler.keys)
     expect(("keydown", "MetaLeft", True, False, True) in Handler.keys, "the Windows key is sent")
     expect(("keydown", "KeyE", True, False, True) in Handler.keys, "Win+E is sent")
     expect(("keydown", "Tab", False, True, True) in Handler.keys, "Alt+Tab is sent")
+    codes = [k[1] for k in Handler.keys]
+    expect(not {"Equal", "NumpadAdd", "Minus", "NumpadSubtract"} & set(codes), "Magnifier keys are not sent")
+    expect(codes.count("ControlLeft") == 4, "a Control tap stands in for each of them")
+    tasks = subprocess.run(["tasklist"], capture_output=True, text=True, errors="replace").stdout.lower()
+    expect("magnify.exe" not in tasks, "Magnifier does not start here")
     expect(("keydown", "KeyA", False, False, False) in Handler.keys, "ordinary keys keep their normal path")
     expect(user32.GetForegroundWindow() == window, "Windows did not switch away")
     expect(get_clipboard() == "from the remote", "text copied there arrives here")

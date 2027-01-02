@@ -7,7 +7,9 @@ import { createInputHarness } from './input-harness.mjs';
 const read = (path) => readFileSync(new URL('../windows/' + path, import.meta.url), 'utf8');
 const script = read('panel/ViewerBridge.h').match(/LR"JS\(([\s\S]*)\)JS"/)[1];
 
-function openPage(stage = { dispatchEvent() {}, focus() {} }) {
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+function openPage(stage = { dispatchEvent() {}, focus() {} }, platform = 'windows') {
   const posted = [];
   const windowEvents = [];
   let deliver, tick;
@@ -34,7 +36,10 @@ function openPage(stage = { dispatchEvent() {}, focus() {} }) {
   assert.equal(script.split('await import(').length, 2);
   const load = async (url) => {
     assert.equal(url, 'https://host.test/api.js');
-    return { api: async (...args) => { posts.push(JSON.parse(JSON.stringify(args))); } };
+    return { api: async (...args) => {
+      if (args[0] === '/api/status') return { platform };
+      posts.push(JSON.parse(JSON.stringify(args)));
+    } };
   };
   vm.runInNewContext(script.replace('await import(', 'await load('), {
     load, window, KeyboardEvent, navigator, URL, Date, location: { origin: 'https://host.test' }, Event: class { constructor(type) { this.type = type; } },
@@ -77,14 +82,51 @@ test('taken keys reach the host through the real input code', () => {
   assert.deepEqual(page.windowEvents, ['blur']);
 });
 
+for (const platform of ['windows', 'macos']) {
+  test(`Windows key with plus or minus on a ${platform} host`, async () => {
+    const harness = createInputHarness({ getHost: () => ({ platform }) });
+    const stage = { focus() {}, dispatchEvent: (event) => harness.dispatchStageKey(event.type, { ...event }) };
+    const page = openPage(stage, platform);
+    page.elements.viewer.hidden = false;
+    page.elements.connection.hidden = true;
+    page.tick();
+    await settle();
+    const key = (code, down, mods, repeat = false) => page.send({ type: 'key', code, down, mods, repeat });
+    for (const code of ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract']) {
+      harness.sent.length = 0;
+      key('MetaLeft', true, 8);
+      key(code, true, 8);
+      key(code, true, 8, true);
+      key('MetaLeft', false, 0); // the Windows key may come up first
+      key(code, false, 0);
+      const sent = harness.sent.filter((e) => e.type === 'key').map((e) => e.action + ' ' + e.code);
+      if (platform === 'windows') {
+        // A Control tap keeps the host from opening Start.
+        assert.deepEqual(sent, ['down MetaLeft', 'down ControlLeft', 'up ControlLeft', 'up MetaLeft']);
+      } else {
+        assert.ok(sent.includes('down ' + code) && sent.includes('up ' + code) && !sent.some((e) => e.includes('Control')));
+      }
+    }
+    harness.sent.length = 0;
+    key('Equal', true, 2); // Control and plus zooms in the app in front
+    key('Equal', false, 2);
+    assert.deepEqual(harness.sent.filter((e) => e.type === 'key').map((e) => e.code), ['Equal', 'Equal']);
+  });
+}
+
+test('the host says which system it runs under the address the viewer asks', () => {
+  const routes = read('host/HostRoutes.cpp');
+  assert.match(routes, /"\/api\/status"/);
+  assert.match(routes, /set\("platform", "windows"\)/);
+  assert.ok(script.includes("hostApi('/api/status')"));
+});
+
 test('the viewer closes for an update and is started with a checked address', () => {
   const viewer = read('panel/PanelViewer.cpp');
   const name = viewer.match(/kViewerClass\[\] = L"([^"]+)"/)[1];
   assert.ok(read('host/updater/UpdaterApply.cpp').includes(`L"${name}"`));
   assert.match(viewer, /v\.origin = viewer::originOf\(url\);\s+if \(v\.origin\.empty\(\)\) return 1;/);
 });
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 test('what this PC copies reaches the host without a paste key', async () => {
   const page = openPage();

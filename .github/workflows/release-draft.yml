@@ -33,8 +33,8 @@ jobs:
       - name: Check version
         shell: pwsh
         run: |
-          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a version such as 1.4.11' }
-          if (!(Get-Content -Raw macos/Packaging/Info.plist).Contains("<string>$env:VERSION</string>")) { throw 'Version differs from the source tree' }
+          if ($env:VERSION -notmatch '^\d+(\.\d+){2,3}$') { throw 'Expected a version such as 1.4.11' }
+          if (!(Get-Content -Raw CHANGELOG.md).Contains("## RCTailRemote $env:VERSION (")) { throw 'The changelog has no such version' }
           $tags = gh api "repos/$env:GITHUB_REPOSITORY/releases" --jq '.[].tag_name'
           if ($LASTEXITCODE -ne 0) { throw 'Could not list releases' }
           if ($tags -contains "v$env:VERSION") { throw "A release or draft for v$env:VERSION already exists" }
