@@ -5,6 +5,12 @@ Each release section is the single source of truth for GitHub Release notes (ext
 
 ## Unreleased
 
+## RCTailRemote 1.4.14.4 (2027-01-02)
+
+Mac only. The app shows it as 1.4.14; the build number is 1.4.14.4. The Windows files of 1.4.14 are unchanged.
+
+- **Mac viewer: the picture should no longer fall behind in the app's own window** — The window now leaves the optional RTP `playout-delay` extension out of its video offers, as CokacRemote Viewer does. With that extension, WebKit can keep decoding but show no new picture. The delay has not come back in use so far, but it could not be reproduced in a test, so the cause is not confirmed. If it still happens, choose H264 or open the remote screen in Chrome. Only the Mac you connect from needs this version.
+
 ## RCTailRemote 1.4.14.1 (2027-01-02)
 
 Mac only. The app shows it as 1.4.14; the build number is 1.4.14.1. The Windows files of 1.4.14 are unchanged.

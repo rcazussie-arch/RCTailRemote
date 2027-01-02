@@ -49,6 +49,8 @@ final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
             source: Self.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient))
         config.userContentController.addUserScript(WKUserScript(
             source: Self.pageScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        config.userContentController.addUserScript(WKUserScript(
+            source: Self.playoutScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         webView = WKWebView(frame: .zero, configuration: config)
         let area = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
         window = NSWindow(
@@ -217,6 +219,33 @@ final class ViewerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
       });
     })();
     """
+
+    // MARK: Video
+
+    /// Declines the optional RTP playout-delay extension in the offers sent to the host. With it,
+    /// WebKit can go on decoding but show no new picture once the page sets the receiver's buffer
+    /// target back to automatic. Codecs, audio and the page's own description stay as they are.
+    /// Taken from CokacRemote Viewer (github.com/kstost/cokactail-viewer, StreamMonitor.swift).
+    static let playoutScript = #"""
+    (() => {
+      const delayLine = /^a=extmap:\d+(?:\/[a-z]+)?[ \t]+http:\/\/www\.webrtc\.org\/experiments\/rtp-hdrext\/playout-delay(?:[ \t][^\r\n]*)?(?:\r?\n|$)/im;
+      const withoutVideoDelay = (sdp) => sdp.split(/(?=^m=)/m)
+        .map((section) => (section.startsWith('m=video ') ? section.replace(delayLine, '') : section)).join('');
+      const fetch = window.fetch;
+      window.fetch = function (url, options) {
+        const isOffer = typeof url === 'string' && (url === '/api/offer' ||
+          /^\/api\/sessions\/[^/]+\/audio$/.test(url));
+        if (isOffer && options?.method === 'POST' && typeof options.body === 'string') {
+          try {
+            const offer = JSON.parse(options.body);
+            const sdp = withoutVideoDelay(offer.sdp);
+            if (sdp !== offer.sdp) options = { ...options, body: JSON.stringify({ ...offer, sdp }) };
+          } catch {} // not an offer this can read: send it unchanged
+        }
+        return fetch.call(window, url, options);
+      };
+    })();
+    """#
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {

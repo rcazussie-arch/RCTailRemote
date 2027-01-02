@@ -1,4 +1,5 @@
 import AppKit
+import JavaScriptCore
 import XCTest
 @testable import RCTailRemote
 
@@ -85,5 +86,24 @@ final class ViewerWindowTests: XCTestCase {
         XCTAssertEqual(ViewerWindow.sharedText(of: board), "a\nb")
         board.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
         XCTAssertNil(ViewerWindow.sharedText(of: board))
+    }
+
+    func testVideoOffersDeclineThePlayoutDelayExtension() throws {
+        let context = try XCTUnwrap(JSContext())
+        context.evaluateScript("var window = globalThis; window.fetch = (url, options) => options.body;")
+        context.evaluateScript(ViewerWindow.playoutScript)
+        let result = context.evaluateScript(#"""
+            const uri = 'http://www.webrtc.org/experiments/rtp-hdrext/playout-delay';
+            const audio = 'v=0\r\nm=audio 9 X 111\r\na=extmap:5 ' + uri + '\r\n';
+            const rest = 'a=extmap:3 ' + uri + '-other\r\na=rtpmap:104 H265/90000\r\n';
+            const body = JSON.stringify({ codec: 'auto', sdp: audio + 'm=video 9 X 104\r\na=extmap:12/recvonly ' + uri + '\r\n' + rest });
+            const wanted = JSON.stringify({ codec: 'auto', sdp: audio + 'm=video 9 X 104\r\n' + rest });
+            const post = (url, method = 'POST', data = body) => fetch(url, { method, body: data });
+            [post('/api/offer') === wanted, post('/api/sessions/s1/audio') === wanted,
+             post('/api/sessions/s1/display') === body, post('https://other.example/api/offer') === body,
+             post('/api/offer', 'PUT') === body, post('/api/offer', 'POST', 'not json') === 'not json'].join()
+            """#)
+        XCTAssertNil(context.exception)
+        XCTAssertEqual(result?.toString(), "true,true,true,true,true,true")
     }
 }
