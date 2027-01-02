@@ -261,7 +261,7 @@ def main():
     expect(("keydown", "Tab", False, True, True) in Handler.keys, "Alt+Tab is sent")
     codes = [k[1] for k in Handler.keys]
     expect(not {"Equal", "NumpadAdd", "Minus", "NumpadSubtract"} & set(codes), "Magnifier keys are not sent")
-    expect(codes.count("ControlLeft") == 4, "a Control tap stands in for each of them")
+    expect("ControlLeft" not in codes and codes.count("MetaLeft") == 2, "nothing is sent in their place")
     tasks = subprocess.run(["tasklist"], capture_output=True, text=True, errors="replace").stdout.lower()
     expect("magnify.exe" not in tasks, "Magnifier does not start here")
     expect(("keydown", "KeyA", False, False, False) in Handler.keys, "ordinary keys keep their normal path")

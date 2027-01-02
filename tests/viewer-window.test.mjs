@@ -100,12 +100,23 @@ for (const platform of ['windows', 'macos']) {
       key('MetaLeft', false, 0); // the Windows key may come up first
       key(code, false, 0);
       const sent = harness.sent.filter((e) => e.type === 'key').map((e) => e.action + ' ' + e.code);
-      if (platform === 'windows') {
-        // A Control tap keeps the host from opening Start.
-        assert.deepEqual(sent, ['down MetaLeft', 'down ControlLeft', 'up ControlLeft', 'up MetaLeft']);
-      } else {
-        assert.ok(sent.includes('down ' + code) && sent.includes('up ' + code) && !sent.some((e) => e.includes('Control')));
-      }
+      // Nothing at all on Windows, the keys as they were pressed on a Mac.
+      if (platform === 'windows') assert.deepEqual(sent, []);
+      else assert.deepEqual([...new Set(sent)].sort(), ['down ' + code, 'down MetaLeft', 'up ' + code, 'up MetaLeft'].sort());
+    }
+    const order = (...presses) => {
+      harness.sent.length = 0;
+      for (const [code, down, mods] of presses) key(code, down, mods);
+      return harness.sent.filter((e) => e.type === 'key').map((e) => e.action + ' ' + e.code);
+    };
+    // The Windows key alone, with another key, and with another key after plus.
+    assert.deepEqual(order(['MetaLeft', true, 8], ['MetaLeft', false, 0]), ['down MetaLeft', 'up MetaLeft']);
+    assert.deepEqual(order(['MetaLeft', true, 8], ['KeyE', true, 8], ['KeyE', false, 8], ['MetaLeft', false, 0]),
+      ['down MetaLeft', 'down KeyE', 'up KeyE', 'up MetaLeft']);
+    if (platform === 'windows') {
+      assert.deepEqual(order(['MetaLeft', true, 8], ['Equal', true, 8], ['Equal', false, 8], ['KeyE', true, 8],
+        ['KeyE', false, 8], ['Minus', true, 8], ['Minus', false, 8], ['MetaLeft', false, 0]),
+      ['down MetaLeft', 'down KeyE', 'up KeyE', 'up MetaLeft']);
     }
     harness.sent.length = 0;
     key('Equal', true, 2); // Control and plus zooms in the app in front
